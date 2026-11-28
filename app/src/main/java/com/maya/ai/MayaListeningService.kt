@@ -495,10 +495,18 @@ class MayaListeningService : Service() {
 
                                 
 
+
 command.contains("wifi") ||
 command.contains("wi-fi") ||
+command.contains("wi fi") ||
 command.contains("वाईफाई") ||
-command.contains("वाई फाई") -> {
+command.contains("वाई फाई") ||
+command.contains("वाइफाइ") ||
+command.contains("वायफाय") ||
+command.contains("वाईफाय") ||
+command.contains("वाई फाई सेटिंग") ||
+command.contains("वाईफाई सेटिंग") ->
+                                {
     try {
         val intent = Intent(
             android.provider.Settings.ACTION_WIFI_SETTINGS
