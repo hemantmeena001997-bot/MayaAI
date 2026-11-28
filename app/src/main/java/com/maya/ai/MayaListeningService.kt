@@ -493,14 +493,30 @@ class MayaListeningService : Service() {
                                     }
                                 }
 
-                                command.contains("settings") ||
-                                command.contains("सेटिंग") -> {
-                                    if (openMayaApp("settings")) {
-                                        speakReply("फोन की Settings खोल रही हूँ।")
-                                    } else {
-                                        speakReply("Settings नहीं खोल पाई।")
-                                    }
-                                }
+                                command.contains("wifi") ||
+    command.contains("wi-fi") ||
+    command.contains("वाईफाई") ||
+    command.contains("वाई फाई") -> {
+    try {
+        val intent = Intent(
+            android.provider.Settings.ACTION_WIFI_SETTINGS
+        )
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+        speakReply("Wi-Fi Settings खोल रही हूँ।")
+    } catch (e: Exception) {
+        speakReply("Wi-Fi Settings नहीं खोल पाई।")
+    }
+}
+
+command.contains("settings") ||
+    command.contains("सेटिंग") -> {
+    if (openMayaApp("settings")) {
+        speakReply("फोन की Settings खोल रही हूँ।")
+    } else {
+        speakReply("Settings नहीं खोल पाई।")
+    }
+    }
 
                                 else -> askMaya(words)
                             }
