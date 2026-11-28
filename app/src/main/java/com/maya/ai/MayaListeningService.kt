@@ -659,7 +659,16 @@ command.contains("settings") ||
     }
 
     private fun openDeviceSettings(action: String, name: String) {
-        
+    try {
+        val intent = Intent(action)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+        speakReply("$name खोल रही हूँ।")
+    } catch (e: Exception) {
+        speakReply("$name नहीं खोल पाई।")
+    }
+}
+
 private fun handleAdvancedSettingCommand(command: String): Boolean {
 
     val c = command.lowercase(Locale.ROOT)
@@ -911,15 +920,7 @@ c.contains("फोन की सेटिंग") -> {
     return true
 }
 
-    try {
-        val intent = Intent(action)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(intent)
-        speakReply("$name खोल रही हूँ।")
-    } catch (e: Exception) {
-        speakReply("$name नहीं खोल पाई।")
-    }
-    }
+    
     private fun openMayaApp(appName: String): Boolean {
         val packageName = when (appName) {
             "youtube" -> "com.google.android.youtube"
