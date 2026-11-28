@@ -493,20 +493,70 @@ class MayaListeningService : Service() {
                                     }
                                 }
 
-                                command.contains("wifi") ||
+                                
+command.contains("wifi") ||
     command.contains("wi-fi") ||
     command.contains("वाईफाई") ||
     command.contains("वाई फाई") -> {
-    try {
-        val intent = Intent(
-            android.provider.Settings.ACTION_WIFI_SETTINGS
-        )
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(intent)
-        speakReply("Wi-Fi Settings खोल रही हूँ।")
-    } catch (e: Exception) {
-        speakReply("Wi-Fi Settings नहीं खोल पाई।")
-    }
+    openDeviceSettings(
+        android.provider.Settings.ACTION_WIFI_SETTINGS,
+        "Wi-Fi Settings"
+    )
+}
+
+command.contains("bluetooth") ||
+    command.contains("ब्लूटूथ") -> {
+    openDeviceSettings(
+        android.provider.Settings.ACTION_BLUETOOTH_SETTINGS,
+        "Bluetooth Settings"
+    )
+}
+
+command.contains("location") ||
+    command.contains("gps") ||
+    command.contains("लोकेशन") ||
+    command.contains("जीपीएस") -> {
+    openDeviceSettings(
+        android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS,
+        "Location Settings"
+    )
+}
+
+command.contains("display") ||
+    command.contains("डिस्प्ले") ||
+    command.contains("स्क्रीन सेटिंग") -> {
+    openDeviceSettings(
+        android.provider.Settings.ACTION_DISPLAY_SETTINGS,
+        "Display Settings"
+    )
+}
+
+command.contains("sound") ||
+    command.contains("volume") ||
+    command.contains("आवाज सेटिंग") ||
+    command.contains("साउंड") -> {
+    openDeviceSettings(
+        android.provider.Settings.ACTION_SOUND_SETTINGS,
+        "Sound Settings"
+    )
+}
+
+command.contains("battery") ||
+    command.contains("बैटरी") -> {
+    openDeviceSettings(
+        android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
+        "Battery Settings"
+    )
+}
+
+command.contains("mobile network") ||
+    command.contains("sim settings") ||
+    command.contains("मोबाइल नेटवर्क") ||
+    command.contains("सिम सेटिंग") -> {
+    openDeviceSettings(
+        android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
+        "Mobile Network Settings"
+    )
 }
 
 command.contains("settings") ||
@@ -517,6 +567,7 @@ command.contains("settings") ||
         speakReply("Settings नहीं खोल पाई।")
     }
     }
+    
 
                                 else -> askMaya(words)
                             }
@@ -573,6 +624,16 @@ command.contains("settings") ||
         }
     }
 
+    private fun openDeviceSettings(action: String, name: String) {
+    try {
+        val intent = Intent(action)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+        speakReply("$name खोल रही हूँ।")
+    } catch (e: Exception) {
+        speakReply("$name नहीं खोल पाई।")
+    }
+    }
     private fun openMayaApp(appName: String): Boolean {
         val packageName = when (appName) {
             "youtube" -> "com.google.android.youtube"
