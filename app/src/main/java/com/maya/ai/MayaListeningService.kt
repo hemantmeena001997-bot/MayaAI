@@ -428,6 +428,8 @@ val isWifiCommand =
     command.contains("wi fi") ||
     command.contains("वाईफाई") ||
     command.contains("वाई फाई") ||
+    command.contains("वाई-फाई") ||
+    command.contains("वाइ-फाई") ||
     command.contains("वाइफाइ") ||
     command.contains("वायफाय") ||
     command.contains("वाईफाय")
@@ -447,7 +449,7 @@ val isWifiCommand =
     }
         }
 
-    command.contains("flashlight") ||
+                                command.contains("flashlight") ||
                                 command.contains("फ्लैशलाइट") ||
                                 command.contains("torch") ||
                                 command.contains("टॉर्च") ||
