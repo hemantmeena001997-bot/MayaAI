@@ -494,15 +494,23 @@ class MayaListeningService : Service() {
                                 }
 
                                 
+
 command.contains("wifi") ||
-    command.contains("wi-fi") ||
-    command.contains("वाईफाई") ||
-    command.contains("वाई फाई") -> {
-    openDeviceSettings(
-        android.provider.Settings.ACTION_WIFI_SETTINGS,
-        "Wi-Fi Settings"
-    )
+command.contains("wi-fi") ||
+command.contains("वाईफाई") ||
+command.contains("वाई फाई") -> {
+    try {
+        val intent = Intent(
+            android.provider.Settings.ACTION_WIFI_SETTINGS
+        )
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+        speakReply("Wi-Fi Settings खोल रही हूँ।")
+    } catch (e: Exception) {
+        speakReply("Wi-Fi Settings नहीं खुल पाई।")
+    }
 }
+
 
 command.contains("bluetooth") ||
     command.contains("ब्लूटूथ") -> {
