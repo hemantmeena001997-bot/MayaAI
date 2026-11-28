@@ -436,6 +436,8 @@ val isWifiCommand =
     
     
                             when {
+                                handleAdvancedSettingCommand(command) -> {
+                                }
                                 isWifiCommand -> {
     try {
         val intent = Intent(
@@ -657,6 +659,254 @@ command.contains("settings") ||
     }
 
     private fun openDeviceSettings(action: String, name: String) {
+        
+private fun handleAdvancedSettingCommand(command: String): Boolean {
+
+    val c = command.lowercase(Locale.ROOT)
+
+    fun open(action: String, name: String) {
+        openDeviceSettings(action, name)
+    }
+
+    when {
+
+        // Wi-Fi
+        c.contains("wifi") ||
+        c.contains("wi-fi") ||
+        c.contains("wi fi") ||
+        c.contains("वाईफाई") ||
+        c.contains("वाई फाई") ||
+        c.contains("वाई-फाई") ||
+        c.contains("वाइ-फाई") -> {
+            open(android.provider.Settings.ACTION_WIFI_SETTINGS, "Wi-Fi Settings")
+        }
+
+        // Bluetooth
+        c.contains("bluetooth") ||
+        c.contains("ब्लूटूथ") -> {
+            open(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS, "Bluetooth Settings")
+        }
+
+        // Hotspot
+        c.contains("hotspot") ||
+        c.contains("हॉटस्पॉट") -> {
+            open(android.provider.Settings.ACTION_TETHER_SETTINGS, "Hotspot Settings")
+        }
+
+        // Airplane Mode
+        c.contains("airplane") ||
+        c.contains("flight mode") ||
+        c.contains("एयरप्लेन") ||
+        c.contains("फ्लाइट मोड") -> {
+            open(android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS, "Airplane Mode Settings")
+        }
+
+        // Mobile Network and SIM
+        c.contains("mobile network") ||
+        c.contains("mobile data") ||
+        c.contains("sim settings") ||
+        c.contains("मोबाइल नेटवर्क") ||
+        c.contains("मोबाइल डेटा") ||
+        c.contains("सिम सेटिंग") -> {
+            open(android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS, "Mobile Network Settings")
+        }
+
+        // Location
+        c.contains("location") ||
+        c.contains("gps") ||
+        c.contains("लोकेशन") ||
+        c.contains("जीपीएस") -> {
+            open(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS, "Location Settings")
+        }
+
+        // Brightness
+        c.contains("brightness") ||
+        c.contains("ब्राइटनेस") -> {
+            val percent = Regex("""\d{1,3}""").find(c)?.value?.toIntOrNull()
+
+            if (percent == null) {
+                open(android.provider.Settings.ACTION_DISPLAY_SETTINGS, "Display Settings")
+            } else if (!android.provider.Settings.System.canWrite(this)) {
+                val intent = Intent(
+                    android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    android.net.Uri.parse("package:$packageName")
+                )
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                speakReply("Brightness बदलने की अनुमति दीजिए।")
+            } else {
+                val level = (percent.coerceIn(0, 100) * 255) / 100
+
+                android.provider.Settings.System.putInt(
+                    contentResolver,
+                    android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                    level
+                )
+                speakReply("Brightness $percent प्रतिशत कर दी है।")
+            }
+        }
+
+        // Volume
+        c.contains("volume") ||
+        c.contains("वॉल्यूम") ||
+        c.contains("आवाज बढ़ाओ") ||
+        c.contains("आवाज कम") -> {
+            val percent = Regex("""\d{1,3}""").find(c)?.value?.toIntOrNull()
+
+            if (percent == null) {
+                open(android.provider.Settings.ACTION_SOUND_SETTINGS, "Sound Settings")
+            } else {
+                val audio = getSystemService(
+                    android.content.Context.AUDIO_SERVICE
+                ) as android.media.AudioManager
+
+                val maxVolume = audio.getStreamMaxVolume(
+                    android.media.AudioManager.STREAM_MUSIC
+                )
+
+                val level = (maxVolume * percent.coerceIn(0, 100)) / 100
+
+                audio.setStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    level,
+                    0
+                )
+
+                speakReply("Volume $percent प्रतिशत कर दिया है।")
+            }
+        }
+
+        // Do Not Disturb
+        c.contains("do not disturb") ||
+        c.contains("dnd") ||
+        c.contains("परेशान न करें") -> {
+            val manager = getSystemService(
+                android.content.Context.NOTIFICATION_SERVICE
+            ) as android.app.NotificationManager
+
+            if (!manager.isNotificationPolicyAccessGranted) {
+                open(
+                    android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS,
+                    "Do Not Disturb Permission"
+                )
+            } else {
+                val turnOff =
+                    c.contains("बंद") || c.contains("off")
+
+                manager.setInterruptionFilter(
+                    if (turnOff)
+                        android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+                    else
+                        android.app.NotificationManager.INTERRUPTION_FILTER_NONE
+                )
+
+                speakReply(
+                    if (turnOff) "Do Not Disturb बंद कर दिया।"
+                    else "Do Not Disturb चालू कर दिया।"
+                )
+            }
+        }
+
+        // Display
+        c.contains("display") ||
+        c.contains("dark mode") ||
+        c.contains("screen timeout") ||
+        c.contains("डिस्प्ले") ||
+        c.contains("डार्क मोड") ||
+        c.contains("स्क्रीन सेटिंग") -> {
+            open(android.provider.Settings.ACTION_DISPLAY_SETTINGS, "Display Settings")
+        }
+
+        // Sound
+        c.contains("sound") ||
+        c.contains("ringtone") ||
+        c.contains("साउंड") ||
+        c.contains("रिंगटोन") -> {
+            open(android.provider.Settings.ACTION_SOUND_SETTINGS, "Sound Settings")
+        }
+
+        // Battery
+        c.contains("battery") ||
+        c.contains("बैटरी") -> {
+            open(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS, "Battery Settings")
+        }
+
+        // Privacy
+        c.contains("privacy") ||
+        c.contains("प्राइवेसी") -> {
+            open(android.provider.Settings.ACTION_PRIVACY_SETTINGS, "Privacy Settings")
+        }
+
+        // Security
+        c.contains("security") ||
+        c.contains("सिक्योरिटी") -> {
+            open(android.provider.Settings.ACTION_SECURITY_SETTINGS, "Security Settings")
+        }
+
+        // Apps
+        c.contains("app settings") ||
+        c.contains("applications") ||
+        c.contains("ऐप सेटिंग") -> {
+            open(android.provider.Settings.ACTION_APPLICATION_SETTINGS, "App Settings")
+        }
+
+        // Notifications
+        c.contains("notification") ||
+        c.contains("नोटिफिकेशन") -> {
+            open(android.provider.Settings.ACTION_NOTIFICATION_SETTINGS, "Notification Settings")
+        }
+
+        // Storage
+        c.contains("storage") ||
+        c.contains("स्टोरेज") -> {
+            open(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS, "Storage Settings")
+        }
+
+        // Date and Time
+        c.contains("date and time") ||
+        c.contains("तारीख") ||
+        c.contains("समय सेटिंग") -> {
+            open(android.provider.Settings.ACTION_DATE_SETTINGS, "Date and Time Settings")
+        }
+
+        // Language
+        c.contains("language settings") ||
+        c.contains("भाषा सेटिंग") -> {
+            open(android.provider.Settings.ACTION_LOCALE_SETTINGS, "Language Settings")
+        }
+
+        // Accessibility
+        c.contains("accessibility") ||
+        c.contains("एक्सेसिबिलिटी") -> {
+            open(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS, "Accessibility Settings")
+        }
+
+        // NFC
+        c.contains("nfc") ||
+        c.contains("एनएफसी") -> {
+            open(android.provider.Settings.ACTION_NFC_SETTINGS, "NFC Settings")
+        }
+
+        // VPN
+        c.contains("vpn") ||
+        c.contains("वीपीएन") -> {
+            open(android.provider.Settings.ACTION_VPN_SETTINGS, "VPN Settings")
+        }
+
+        // Main Settings
+        c == "settings" ||
+        c == "सेटिंग" ||
+        c == "सेटिंग्स" ||
+        c.contains("फोन की सेटिंग") -> {
+            openMayaApp("settings")
+        }
+
+        else -> return false
+    }
+
+    return true
+}
+
     try {
         val intent = Intent(action)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
