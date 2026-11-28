@@ -421,8 +421,33 @@ class MayaListeningService : Service() {
                         if (!words.isNullOrBlank()) {
 
                             val command = words.lowercase(Locale.ROOT)
+                            
+val isWifiCommand =
+    command.contains("wifi") ||
+    command.contains("wi-fi") ||
+    command.contains("wi fi") ||
+    command.contains("वाईफाई") ||
+    command.contains("वाई फाई") ||
+    command.contains("वाइफाइ") ||
+    command.contains("वायफाय") ||
+    command.contains("वाईफाय")
+    
+    
                             when {
-                                                                command.contains("flashlight") ||
+                                isWifiCommand -> {
+    try {
+        val intent = Intent(
+            android.provider.Settings.ACTION_WIFI_SETTINGS
+        )
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+        speakReply("Wi-Fi Settings खोल रही हूँ।")
+    } catch (e: Exception) {
+        speakReply("Wi-Fi Settings नहीं खुल पाई।")
+    }
+        }
+
+    command.contains("flashlight") ||
                                 command.contains("फ्लैशलाइट") ||
                                 command.contains("torch") ||
                                 command.contains("टॉर्च") ||
@@ -495,17 +520,7 @@ class MayaListeningService : Service() {
                                 
 
 
-command.contains("wifi") ||
-command.contains("wi-fi") ||
-command.contains("wi fi") ||
-command.contains("वाईफाई") ||
-command.contains("वाई फाई") ||
-command.contains("वाइफाइ") ||
-command.contains("वायफाय") ||
-command.contains("वाईफाय") ||
-command.contains("वाई फाई सेटिंग") ||
-command.contains("वाईफाई सेटिंग") ->
-                                {
+isWifiCommand -> {
     try {
         val intent = Intent(
             android.provider.Settings.ACTION_WIFI_SETTINGS
