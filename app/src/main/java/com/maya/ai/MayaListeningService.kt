@@ -895,11 +895,15 @@ private fun handleAdvancedSettingCommand(command: String): Boolean {
 
         // Main Settings
         c == "settings" ||
-        c == "सेटिंग" ||
-        c == "सेटिंग्स" ||
-        c.contains("फोन की सेटिंग") -> {
-            openMayaApp("settings")
-        }
+c == "सेटिंग" ||
+c == "सेटिंग्स" ||
+c.contains("फोन की सेटिंग") -> {
+    if (openMayaApp("settings")) {
+        speakReply("फोन की Settings खोल रही हूँ।")
+    } else {
+        speakReply("Settings नहीं खोल पाई।")
+    }
+}
 
         else -> return false
     }
