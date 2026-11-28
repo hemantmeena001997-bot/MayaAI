@@ -699,7 +699,7 @@ private fun handleAdvancedSettingCommand(command: String): Boolean {
         // Hotspot
         c.contains("hotspot") ||
         c.contains("हॉटस्पॉट") -> {
-            open(android.provider.Settings.ACTION_TETHER_SETTINGS, "Hotspot Settings")
+            android.provider.Settings.ACTION_WIRELESS_SETTINGS
         }
 
         // Airplane Mode
@@ -862,7 +862,7 @@ private fun handleAdvancedSettingCommand(command: String): Boolean {
         // Notifications
         c.contains("notification") ||
         c.contains("नोटिफिकेशन") -> {
-            open(android.provider.Settings.ACTION_NOTIFICATION_SETTINGS, "Notification Settings")
+            android.provider.Settings.ACTION_SETTINGS
         }
 
         // Storage
