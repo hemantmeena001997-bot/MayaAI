@@ -485,12 +485,13 @@ val isWifiCommand =
                                         }
                                     }
                                 }
+                                
                                 command.contains("youtube") ||
                                 command.contains("यूट्यूब") -> {
                                     if (openMayaApp("youtube")) {
                                         speakReply("YouTube खोल रही हूँ।")
                                     } else {
-                                        speakReply("YouTube आपके फोन में नहीं मिला।")
+                                        speakReply("YouTube नहीं मिला।")
                                     }
                                 }
 
@@ -499,7 +500,7 @@ val isWifiCommand =
                                     if (openMayaApp("chrome")) {
                                         speakReply("Chrome खोल रही हूँ।")
                                     } else {
-                                        speakReply("Chrome आपके फोन में नहीं मिला।")
+                                        speakReply("Chrome नहीं मिला।")
                                     }
                                 }
 
@@ -509,34 +510,133 @@ val isWifiCommand =
                                     if (openMayaApp("whatsapp")) {
                                         speakReply("WhatsApp खोल रही हूँ।")
                                     } else {
-                                        speakReply("WhatsApp आपके फोन में नहीं मिला।")
+                                        speakReply("WhatsApp नहीं मिला।")
                                     }
                                 }
 
                                 command.contains("camera") ||
                                 command.contains("कैमरा") -> {
                                     if (openMayaApp("camera")) {
-                                        speakReply("कैमरा खोल रही हूँ।")
+                                        speakReply("Camera खोल रही हूँ।")
                                     } else {
-                                        speakReply("कैमरा ऐप नहीं मिला।")
+                                        speakReply("Camera नहीं मिला।")
                                     }
                                 }
+
+                                command.contains("google maps") ||
+                                command.contains("गूगल मैप") ||
+                                command.contains("मैप्स") -> {
+                                    if (openMayaApp("maps")) {
+                                        speakReply("Google Maps खोल रही हूँ।")
+                                    } else {
+                                        speakReply("Google Maps नहीं मिला।")
+                                    }
+                                }
+
+                                command.contains("gmail") ||
+                                command.contains("जीमेल") -> {
+                                    if (openMayaApp("gmail")) {
+                                        speakReply("Gmail खोल रही हूँ।")
+                                    } else {
+                                        speakReply("Gmail नहीं मिला।")
+                                    }
+                                }
+
+                                command.contains("google") ||
+                                command.contains("गूगल") -> {
+                                    if (openMayaApp("google")) {
+                                        speakReply("Google खोल रही हूँ।")
+                                    } else {
+                                        speakReply("Google नहीं मिला।")
+                                    }
+                                }
+
+                                command.contains("gallery") ||
+                                command.contains("गैलरी") ||
+                                command.contains("photos") ||
+                                command.contains("फोटो") -> {
+                                    if (openMayaApp("gallery")) {
+                                        speakReply("Gallery खोल रही हूँ।")
+                                    } else {
+                                        speakReply("Gallery नहीं मिली।")
+                                    }
+                                }
+
+                                command.contains("phone") ||
+                                command.contains("dialer") ||
+                                command.contains("फोन") ||
+                                command.contains("डायलर") -> {
+                                    if (openMayaApp("phone")) {
+                                        speakReply("Phone खोल रही हूँ।")
+                                    } else {
+                                        speakReply("Phone नहीं मिला।")
+                                    }
+                                }
+
+                                command.contains("messages") ||
+                                command.contains("message") ||
+                                command.contains("मैसेज") -> {
+                                    if (openMayaApp("messages")) {
+                                        speakReply("Messages खोल रही हूँ।")
+                                    } else {
+                                        speakReply("Messages नहीं मिले।")
+                                    }
+                                }
+
+                                command.contains("play store") ||
+                                command.contains("playstore") ||
+                                command.contains("प्ले स्टोर") -> {
+                                    if (openMayaApp("playstore")) {
+                                        speakReply("Play Store खोल रही हूँ।")
+                                    } else {
+                                        speakReply("Play Store नहीं मिला।")
+                                    }
+                                }
+
+                                command.contains("calculator") ||
+                                command.contains("कैलकुलेटर") -> {
+                                    if (openMayaApp("calculator")) {
+                                        speakReply("Calculator खोल रही हूँ।")
+                                    } else {
+                                        speakReply("Calculator नहीं मिला।")
+                                    }
+                                }
+
+                                command.contains("clock") ||
+                                command.contains("घड़ी") ||
+                                command.contains("अलार्म") -> {
+                                    if (openMayaApp("clock")) {
+                                        speakReply("Clock खोल रही हूँ।")
+                                    } else {
+                                        speakReply("Clock नहीं मिली।")
+                                    }
+                                }
+
+                                command.contains("file manager") ||
+                                command.contains("filemanager") ||
+                                command.contains("फाइल मैनेजर") -> {
+                                    if (openMayaApp("filemanager")) {
+                                        speakReply("File Manager खोल रही हूँ।")
+                                    } else {
+                                        speakReply("File Manager नहीं मिला।")
+                                    }
+                                }
+
+                                command.contains("contacts") ||
+                                command.contains("contact") ||
+                                command.contains("कॉन्टैक्ट") -> {
+                                    if (openMayaApp("contacts")) {
+                                        speakReply("Contacts खोल रही हूँ।")
+                                    } else {
+                                        speakReply("Contacts नहीं मिले।")
+                                    }
+                                }
+                                
 
                                 
 
 
-isWifiCommand -> {
-    try {
-        val intent = Intent(
-            android.provider.Settings.ACTION_WIFI_SETTINGS
-        )
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(intent)
-        speakReply("Wi-Fi Settings खोल रही हूँ।")
-    } catch (e: Exception) {
-        speakReply("Wi-Fi Settings नहीं खुल पाई।")
-    }
-}
+
 
 
 command.contains("bluetooth") ||
@@ -960,44 +1060,96 @@ c.contains("फोन की सेटिंग") -> {
 }
 
     
-    private fun openMayaApp(appName: String): Boolean {
-        val packageName = when (appName) {
-            "youtube" -> "com.google.android.youtube"
-            "settings" -> "com.android.settings"
-            "chrome" -> "com.android.chrome"
-            "whatsapp" -> "com.whatsapp"
-            "camera" -> return openDefaultCamera()
-            else -> return false
-        }
+    
 
-        return try {
+private fun openMayaApp(appName: String): Boolean {
+
+    val packageNames = when (appName.lowercase()) {
+
+        "youtube" -> listOf("com.google.android.youtube")
+
+        "chrome" -> listOf("com.android.chrome")
+
+        "whatsapp" -> listOf("com.whatsapp")
+
+        "settings" -> listOf("com.android.settings")
+
+        "google" -> listOf("com.google.android.googlequicksearchbox")
+
+        "gmail" -> listOf("com.google.android.gm")
+
+        "maps" -> listOf("com.google.android.apps.maps")
+
+        "gallery" -> listOf(
+            "com.coloros.gallery3d",
+            "com.oplus.gallery",
+            "com.google.android.apps.photos"
+        )
+
+        "phone" -> listOf(
+            "com.coloros.dialer",
+            "com.oplus.dialer",
+            "com.android.dialer",
+            "com.google.android.dialer"
+        )
+
+        "messages" -> listOf(
+            "com.google.android.apps.messaging",
+            "com.android.mms",
+            "com.coloros.mms"
+        )
+
+        "playstore" -> listOf("com.android.vending")
+
+        "calculator" -> listOf(
+            "com.coloros.calculator",
+            "com.oplus.calculator",
+            "com.google.android.calculator"
+        )
+
+        "clock" -> listOf(
+            "com.coloros.alarmclock",
+            "com.oplus.alarmclock",
+            "com.google.android.deskclock"
+        )
+
+        "filemanager" -> listOf(
+            "com.coloros.filemanager",
+            "com.oplus.filemanager"
+        )
+
+        "contacts" -> listOf(
+            "com.android.contacts",
+            "com.google.android.contacts",
+            "com.coloros.contacts"
+        )
+
+        "camera" -> return openDefaultCamera()
+
+        else -> return false
+    }
+
+    return try {
+        for (packageName in packageNames) {
+
             val launchIntent =
                 packageManager.getLaunchIntentForPackage(packageName)
 
             if (launchIntent != null) {
                 launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 startActivity(launchIntent)
-                true
-            } else {
-                false
+                return true
             }
-        } catch (e: Exception) {
-            false
         }
-    }
 
-    private fun openDefaultCamera(): Boolean {
-        return try {
-            val intent = Intent(
-                android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
-            )
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(intent)
-            true
-        } catch (e: Exception) {
-            false
-        }
+        false
+
+    } catch (e: Exception) {
+        false
     }
+}
+
+
 
     private fun askMaya(question: String) {
 
