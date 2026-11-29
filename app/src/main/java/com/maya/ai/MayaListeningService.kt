@@ -701,7 +701,7 @@ private fun handleAdvancedSettingCommand(command: String): Boolean {
 c.contains("hotspot") ||
 c.contains("हॉटस्पॉट") ||
 c.contains("हॉट स्पॉट") -> {
-    open(android.provider.Settings.ACTION_TETHER_SETTINGS, "Hotspot Settings")
+    open(android.provider.Settings.ACTION_WIRELESS_SETTINGS, "Hotspot Settings")
 }
 
         // Airplane Mode
@@ -758,34 +758,58 @@ c.contains("हॉट स्पॉट") -> {
         }
 
         // Volume
-        c.contains("volume") ||
-        c.contains("वॉल्यूम") ||
-        c.contains("आवाज बढ़ाओ") ||
-        c.contains("आवाज कम") -> {
-            val percent = Regex("""\d{1,3}""").find(c)?.value?.toIntOrNull()
+c.contains("volume") ||
+c.contains("वॉल्यूम") ||
+c.contains("आवाज बढ़ाओ") ||
+c.contains("आवाज कम") -> {
 
-            if (percent == null) {
-                open(android.provider.Settings.ACTION_SOUND_SETTINGS, "Sound Settings")
-            } else {
-                val audio = getSystemService(
-                    android.content.Context.AUDIO_SERVICE
-                ) as android.media.AudioManager
+    val audio = getSystemService(
+        android.content.Context.AUDIO_SERVICE
+    ) as android.media.AudioManager
 
-                val maxVolume = audio.getStreamMaxVolume(
-                    android.media.AudioManager.STREAM_MUSIC
-                )
+    val percent = Regex("""\d{1,3}""")
+        .find(c)?.value?.toIntOrNull()
 
-                val level = (maxVolume * percent.coerceIn(0, 100)) / 100
+    when {
+        percent != null -> {
+            val maxVolume = audio.getStreamMaxVolume(
+                android.media.AudioManager.STREAM_MUSIC
+            )
 
-                audio.setStreamVolume(
-                    android.media.AudioManager.STREAM_MUSIC,
-                    level,
-                    0
-                )
+            val level = (maxVolume * percent.coerceIn(0, 100)) / 100
 
-                speakReply("Volume $percent प्रतिशत कर दिया है।")
-            }
+            audio.setStreamVolume(
+                android.media.AudioManager.STREAM_MUSIC,
+                level,
+                0
+            )
+
+            speakReply("Volume $percent प्रतिशत कर दिया है।")
         }
+
+        c.contains("बढ़ाओ") -> {
+            audio.adjustStreamVolume(
+                android.media.AudioManager.STREAM_MUSIC,
+                android.media.AudioManager.ADJUST_RAISE,
+                0
+            )
+            speakReply("Volume बढ़ा दिया है।")
+        }
+
+        c.contains("कम") -> {
+            audio.adjustStreamVolume(
+                android.media.AudioManager.STREAM_MUSIC,
+                android.media.AudioManager.ADJUST_LOWER,
+                0
+            )
+            speakReply("Volume कम कर दिया है।")
+        }
+
+        else -> {
+            open(android.provider.Settings.ACTION_SOUND_SETTINGS, "Sound Settings")
+        }
+    }
+}
 
         // Do Not Disturb
         c.contains("do not disturb") ||
@@ -872,10 +896,13 @@ c.contains("परेशान न करें") -> {
         }
 
         // Notifications
-        c.contains("notification") ||
-        c.contains("नोटिफिकेशन") -> {
-            android.provider.Settings.ACTION_SETTINGS
-        }
+c.contains("notification") ||
+c.contains("नोटिफिकेशन") -> {
+    open(
+        android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+        "Notification Settings"
+    )
+}
 
         // Storage
         c.contains("storage") ||
