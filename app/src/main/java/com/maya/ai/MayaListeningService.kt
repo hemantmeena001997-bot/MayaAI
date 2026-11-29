@@ -1,5 +1,6 @@
 package com.maya.ai
 
+import android.util.Log
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -802,7 +803,8 @@ private fun handleAdvancedSettingCommand(command: String): Boolean {
         startActivity(intent)
         speakReply("Do Not Disturb की अनुमति चालू कीजिए।")
     } catch (e: Exception) {
-        speakReply("Do Not Disturb Permission Settings नहीं खुल पाईं।")
+    Log.e("MAYA_DND", "DND Settings Error", e)
+    speakReply("DND Error: ${e.javaClass.simpleName}")
     }
             } else {
                 val turnOff =
