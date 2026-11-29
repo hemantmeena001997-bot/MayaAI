@@ -640,6 +640,29 @@ val isWifiCommand =
                                     }
                                 }
 
+                                command.contains("number") ||
+                                command.contains("phone") ||
+                                command.contains("नंबर") ||
+                                command.contains("मोबाइल") ||
+                                command.contains("फोन") ||
+                                command.contains("खोजो") ||
+                                command.contains("ढूंढो") -> {
+
+                                    val contactName = command
+                                        .replace(Regex("(?i)find|search|look up|number|phone number|mobile number|contact|contacts|in my contacts|in contacts|please|tell me|what is|show me|it"), "")
+                                        .replace(Regex("नंबर|मोबाइल|फोन|कॉन्टैक्ट|खोजो|खोज|ढूंढो|मुझे|बताओ|मेरे|में"), "")
+                                        .replace(Regex("(?i)'s"), "")
+                                        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+                                        .trim()
+
+                                    val number = searchContactNumber(contactName)
+
+                                    if (number != null) {
+                                        speakReply("$contactName का नंबर है $number")
+                                    } else {
+                                        speakReply("यह कॉन्टैक्ट नहीं मिला।")
+                                    }
+                                }
                                 command.contains("contacts") ||
                                 command.contains("contact") ||
                                 command.contains("कॉन्टैक्ट") -> {
@@ -1173,7 +1196,42 @@ private fun openMayaApp(appName: String): Boolean {
 
 
 
-    private fun askMaya(question: String) {
+    private fun searchContactNumber(name: String): String? {
+
+    if (
+        checkSelfPermission(android.Manifest.permission.READ_CONTACTS) !=
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) {
+        return null
+    }
+
+    return try {
+        val cursor = contentResolver.query(
+            android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(
+                android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
+            ),
+            "${android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+            arrayOf("%$name%"),
+            null
+        )
+
+        cursor?.use {
+            if (it.moveToFirst()) {
+                val number = it.getString(1)
+                number
+            } else {
+                null
+            }
+        }
+
+        } catch (e: Exception) {
+        null
+    }
+}
+
+private fun askMaya(question: String) {
 
         updateNotification("MAYA सोच रही है...")
 
