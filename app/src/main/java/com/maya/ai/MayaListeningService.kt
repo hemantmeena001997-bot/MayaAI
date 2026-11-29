@@ -622,6 +622,7 @@ val isWifiCommand =
                                     }
                                 }
 
+                                Log.d("MAYA_CONTACT", "Command received: $command")
                                 command.contains("contacts") ||
                                 command.contains("contact") ||
                                 command.contains("कॉन्टैक्ट") -> {
