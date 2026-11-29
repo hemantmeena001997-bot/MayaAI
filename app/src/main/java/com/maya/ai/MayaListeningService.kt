@@ -422,6 +422,11 @@ class MayaListeningService : Service() {
                         if (!words.isNullOrBlank()) {
 
                             val command = words.lowercase(Locale.ROOT)
+                            android.widget.Toast.makeText(
+    applicationContext,
+    "MAYA ने सुना: $words",
+    android.widget.Toast.LENGTH_LONG
+).show()
                             android.util.Log.d("MAYA_CONTACT", "Recognized words: $words")
                             
 val isWifiCommand =
