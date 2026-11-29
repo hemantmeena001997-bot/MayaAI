@@ -422,7 +422,6 @@ class MayaListeningService : Service() {
                         if (!words.isNullOrBlank()) {
 
                             val command = words.lowercase(Locale.ROOT)
-                            speakReply("मैंने सुना: $words")
                             
 val isWifiCommand =
     command.contains("wifi") ||
