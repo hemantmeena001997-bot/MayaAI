@@ -794,10 +794,16 @@ private fun handleAdvancedSettingCommand(command: String): Boolean {
             ) as android.app.NotificationManager
 
             if (!manager.isNotificationPolicyAccessGranted) {
-                open(
-                    android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS,
-                    "Do Not Disturb Permission"
-                )
+    try {
+        val intent = Intent(
+            android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS
+        )
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+        speakReply("Do Not Disturb की अनुमति चालू कीजिए।")
+    } catch (e: Exception) {
+        speakReply("Do Not Disturb Permission Settings नहीं खुल पाईं।")
+    }
             } else {
                 val turnOff =
                     c.contains("बंद") || c.contains("off")
