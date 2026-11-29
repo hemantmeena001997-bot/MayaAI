@@ -443,8 +443,20 @@ val isWifiCommand =
     
     
                             when {
-                                handleAdvancedSettingCommand(command) -> {
-                                }
+    command.contains("contacts") ||
+    command.contains("contact") ||
+    command.contains("कॉन्टैक्ट") ||
+    command.contains("कांटेक्ट") ||
+    command.contains("संपर्क") -> {
+        if (openMayaApp("contacts")) {
+            speakReply("Contacts खोल रही हूँ।")
+        } else {
+            speakReply("Contacts ऐप नहीं मिल रहा है।")
+        }
+    }
+
+    handleAdvancedSettingCommand(command) -> {
+    }
                                 isWifiCommand -> {
     try {
         val intent = Intent(
