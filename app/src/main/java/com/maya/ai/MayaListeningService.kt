@@ -789,8 +789,11 @@ private fun handleAdvancedSettingCommand(command: String): Boolean {
 
         // Do Not Disturb
         c.contains("do not disturb") ||
-        c.contains("dnd") ||
-        c.contains("परेशान न करें") -> {
+c.contains("d n d") ||
+c.contains("डीएनडी") ||
+c.contains("डीनडी") ||
+c.contains("डू नॉट डिस्टर्ब") ||
+c.contains("परेशान न करें") -> {
             val manager = getSystemService(
                 android.content.Context.NOTIFICATION_SERVICE
             ) as android.app.NotificationManager
