@@ -698,10 +698,11 @@ private fun handleAdvancedSettingCommand(command: String): Boolean {
         }
 
         // Hotspot
-        c.contains("hotspot") ||
-        c.contains("हॉटस्पॉट") -> {
-            android.provider.Settings.ACTION_WIRELESS_SETTINGS
-        }
+c.contains("hotspot") ||
+c.contains("हॉटस्पॉट") ||
+c.contains("हॉट स्पॉट") -> {
+    open(android.provider.Settings.ACTION_TETHER_SETTINGS, "Hotspot Settings")
+}
 
         // Airplane Mode
         c.contains("airplane") ||
