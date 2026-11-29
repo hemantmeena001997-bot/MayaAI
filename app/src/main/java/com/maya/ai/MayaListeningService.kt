@@ -1124,7 +1124,11 @@ private fun openMayaApp(appName: String): Boolean {
             "com.coloros.contacts"
         )
 
-        "camera" -> return openDefaultCamera()
+        "camera" -> listOf(
+    "com.oplus.camera",
+    "com.coloros.camera",
+    "com.android.camera"
+)
 
         else -> return false
     }
