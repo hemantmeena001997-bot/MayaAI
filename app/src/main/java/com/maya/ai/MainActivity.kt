@@ -132,6 +132,17 @@ messageState.value =
         override fun onCreate(savedInstanceState: Bundle?) {
                 super.onCreate(savedInstanceState)
                 checkCameraPermission()
+                if (
+    ContextCompat.checkSelfPermission(
+        this,
+        Manifest.permission.READ_CONTACTS
+    ) != PackageManager.PERMISSION_GRANTED
+) {
+    requestPermissions(
+        arrayOf(Manifest.permission.READ_CONTACTS),
+        2001
+    )
+                }
                 Shizuku.addRequestPermissionResultListener(
     shizukuPermissionListener
 )
