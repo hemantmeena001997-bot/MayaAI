@@ -681,16 +681,37 @@ val isWifiCommand =
                                 command.contains("फोन") ||
                                 command.contains("खोजो") ||
                                 command.contains("ढूंढो") -> {
+command.contains("number") ||
+command.contains("phone") ||
+command.contains("नंबर") ||
+command.contains("मोबाइल") ||
+command.contains("फोन") ||
+command.contains("खोजो") ||
+command.contains("ढूंढो") -> {
 
-                                
+    val contactName = command
+        .replace(
+            Regex("(?i)find|search|look up|number|phone number|mobile number|contact|contacts|in my contacts|in contacts|please|tell me|what is|show me|phone"),
+            ""
+        )
+        .replace(
+            Regex("नंबर|मोबाइल|फोन|कॉन्टैक्ट|कॉन्टेक्ट|खोजो|खोज|ढूंढो|मुझे|बताओ|मेरे|में|का|की|के|को|है|बता"),
+            ""
+        )
+        .replace(Regex("(?i)'s|\\bka\\b|\\bki\\b|\\bke\\b"), "")
+        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+        .trim()
+        .replace(Regex("\\s+"), " ")
 
-                                
+    val number = searchContactNumber(contactName)
 
-
-
-
-
-command.contains("bluetooth") ||
+    if (number != null) {
+        speakReply("$contactName का नंबर है $number")
+    } else {
+        speakReply("यह कॉन्टैक्ट नहीं मिला।")
+    }
+}
+    command.contains("bluetooth") ||
     command.contains("ब्लूटूथ") -> {
     openDeviceSettings(
         android.provider.Settings.ACTION_BLUETOOTH_SETTINGS,
