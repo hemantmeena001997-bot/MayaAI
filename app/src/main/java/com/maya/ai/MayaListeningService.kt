@@ -7,6 +7,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.provider.ContactsContract
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioFormat
@@ -443,6 +444,38 @@ val isWifiCommand =
     
     
                             when {
+    
+    command.contains("number") ||
+    command.contains("mobile number") ||
+    command.contains("नंबर") ||
+    command.contains("मोबाइल") ||
+    command.contains("खोजो") ||
+    command.contains("ढूंढो") ||
+    command.contains("खोज") -> {
+
+        val contactName = command
+            .replace(
+                Regex("(?i)find|search|look up|number|phone number|mobile number|contact|contacts|in my contacts|in contacts|please|tell me|what is|show me|it"),
+                ""
+            )
+            .replace(
+                Regex("नंबर|मोबाइल|फोन|कॉन्टैक्ट|कॉन्टेक्ट|खोजो|खोज|ढूंढो|मुझे|बताओ|मेरे|में|का|की|के|को|है|बता"),
+                ""
+            )
+            .replace(Regex("(?i)'s|\\bka\\b|\\bki\\b|\\bke\\b"), "")
+            .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+            .trim()
+            .replace(Regex("\\s+"), " ")
+
+        val number = searchContactNumber(contactName)
+
+        if (number != null) {
+            speakReply("$contactName का नंबर है $number")
+        } else {
+            speakReply("यह कॉन्टैक्ट नहीं मिला।")
+        }
+    }
+
     command.contains("contacts") ||
     command.contains("contact") ||
     command.contains("कॉन्टैक्ट") ||
@@ -454,6 +487,7 @@ val isWifiCommand =
             speakReply("Contacts ऐप नहीं मिल रहा है।")
         }
     }
+
 
     handleAdvancedSettingCommand(command) -> {
     }
@@ -648,32 +682,6 @@ val isWifiCommand =
                                 command.contains("खोजो") ||
                                 command.contains("ढूंढो") -> {
 
-                                    val contactName = command
-                                        .replace(Regex("(?i)find|search|look up|number|phone number|mobile number|contact|contacts|in my contacts|in contacts|please|tell me|what is|show me|it"), "")
-                                        .replace(Regex("नंबर|मोबाइल|फोन|कॉन्टैक्ट|खोजो|खोज|ढूंढो|मुझे|बताओ|मेरे|में|का|की|के|को|है|बता"), "")
-                                        .replace(Regex("(?i)'s|\\bka\\b|\\bki\\b|\\bke\\b"), "")
-                                        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-                                        .trim()
-                                        .replace(Regex("\\s+"), " ")
-
-                                    speakReply("मैं $contactName नाम खोज रही हूँ।")
-                                    val number = searchContactNumber(contactName)
-
-                                    if (number != null) {
-                                        speakReply("$contactName का नंबर है $number")
-                                    } else {
-                                        speakReply("यह कॉन्टैक्ट नहीं मिला।")
-                                    }
-                                }
-                                command.contains("contacts") ||
-                                command.contains("contact") ||
-                                command.contains("कॉन्टैक्ट") -> {
-                                    if (openMayaApp("contacts")) {
-                                        speakReply("Contacts खोल रही हूँ।")
-                                    } else {
-                                        speakReply("Contacts नहीं मिले।")
-                                    }
-                                }
                                 
 
                                 
@@ -1244,6 +1252,45 @@ private fun searchContactNumber(name: String): String? {
 }
 
 
+private fun searchContactNumber(name: String): String? {
+
+    if (name.isBlank()) return null
+
+    if (
+        checkSelfPermission(Manifest.permission.READ_CONTACTS) !=
+        PackageManager.PERMISSION_GRANTED
+    ) {
+        return null
+    }
+
+    val projection = arrayOf(
+        ContactsContract.CommonDataKinds.Phone.NUMBER
+    )
+
+    val selection =
+        "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
+
+    val selectionArgs = arrayOf("%$name%")
+
+    contentResolver.query(
+        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+        projection,
+        selection,
+        selectionArgs,
+        null
+    )?.use { cursor ->
+
+        if (cursor.moveToFirst()) {
+            return cursor.getString(
+                cursor.getColumnIndexOrThrow(
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                )
+            )
+        }
+    }
+
+    return null
+}
 private fun askMaya(question: String) {
 
         updateNotification("MAYA सोच रही है...")
