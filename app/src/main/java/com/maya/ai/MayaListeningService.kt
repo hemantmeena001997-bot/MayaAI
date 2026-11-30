@@ -125,9 +125,7 @@ class MayaListeningService : Service() {
             if (status == TextToSpeech.SUCCESS) {
                 val result = speaker?.setLanguage(Locale("hi", "IN"))
 
-                ttsReady =
-                    result != TextToSpeech.LANG_MISSING_DATA &&
-                    result != TextToSpeech.LANG_NOT_SUPPORTED
+                ttsReady = result >= TextToSpeech.LANG_AVAILABLE
 
                 speaker?.setOnUtteranceProgressListener(
                     object : UtteranceProgressListener() {
@@ -340,9 +338,20 @@ class MayaListeningService : Service() {
             }
 
             if (detected && !serviceStopping) {
-                mainHandler.post {
-                    startCommandListening()
-                }
+    mainHandler.post {
+        startCommandListening()
+    }
+} else if (!serviceStopping && !conversationMode) {
+    mainHandler.postDelayed({
+        if (
+            !serviceStopping &&
+            !conversationMode &&
+            !wakeListening &&
+            audioThread?.isAlive != true
+        ) {
+            startWakeWordListening()
+        }
+    }, 3000)
             }
         }.apply {
             name = "MAYA-WakeWord"
@@ -489,20 +498,26 @@ val isWifiCommand =
     }
 
 
+    (command.contains("battery") || command.contains("बैटरी")) &&
+    !command.contains("battery settings") &&
+    !command.contains("battery saver") &&
+    !command.contains("बैटरी सेटिंग") &&
+    !command.contains("बैटरी सेवर") -> {
+    val batteryManager =
+        getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
+
+    val level = batteryManager.getIntProperty(
+        android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY
+    )
+
+    if (level in 0..100) {
+        speakReply("आपके फोन की बैटरी $level प्रतिशत है।")
+    } else {
+        speakReply("माफ कीजिए, बैटरी प्रतिशत पता नहीं चल पाया।")
+    }
+    }
     handleAdvancedSettingCommand(command) -> {
     }
-                                isWifiCommand -> {
-    try {
-        val intent = Intent(
-            android.provider.Settings.ACTION_WIFI_SETTINGS
-        )
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(intent)
-        speakReply("Wi-Fi Settings खोल रही हूँ।")
-    } catch (e: Exception) {
-        speakReply("Wi-Fi Settings नहीं खुल पाई।")
-    }
-        }
 
                                 command.contains("flashlight") ||
                                 command.contains("फ्लैशलाइट") ||
@@ -1053,11 +1068,16 @@ c.contains("परेशान न करें") -> {
             open(android.provider.Settings.ACTION_SOUND_SETTINGS, "Sound Settings")
         }
 
-        // Battery
-        c.contains("battery") ||
-        c.contains("बैटरी") -> {
-            open(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS, "Battery Settings")
-        }
+        // Battery Settings only
+        c.contains("battery settings") ||
+        c.contains("battery saver") ||
+        c.contains("बैटरी सेटिंग") ||
+        c.contains("बैटरी सेवर") -> {
+          open(
+        android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
+        "Battery Settings"
+    )
+}
 
         // Privacy
         c.contains("privacy") ||
