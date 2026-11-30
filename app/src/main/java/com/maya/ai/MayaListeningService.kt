@@ -650,10 +650,11 @@ val isWifiCommand =
 
                                     val contactName = command
                                         .replace(Regex("(?i)find|search|look up|number|phone number|mobile number|contact|contacts|in my contacts|in contacts|please|tell me|what is|show me|it"), "")
-                                        .replace(Regex("नंबर|मोबाइल|फोन|कॉन्टैक्ट|खोजो|खोज|ढूंढो|मुझे|बताओ|मेरे|में"), "")
-                                        .replace(Regex("(?i)'s"), "")
+                                        .replace(Regex("नंबर|मोबाइल|फोन|कॉन्टैक्ट|खोजो|खोज|ढूंढो|मुझे|बताओ|मेरे|में|का|की|के|को|है|बता"), "")
+                                        .replace(Regex("(?i)'s|\\bka\\b|\\bki\\b|\\bke\\b"), "")
                                         .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
                                         .trim()
+                                        .replace(Regex("\\s+"), " ")
 
                                     val number = searchContactNumber(contactName)
 
@@ -1196,7 +1197,8 @@ private fun openMayaApp(appName: String): Boolean {
 
 
 
-    private fun searchContactNumber(name: String): String? {
+    
+private fun searchContactNumber(name: String): String? {
 
     if (
         checkSelfPermission(android.Manifest.permission.READ_CONTACTS) !=
@@ -1205,7 +1207,12 @@ private fun openMayaApp(appName: String): Boolean {
         return null
     }
 
+    val searchName = name.trim()
+
+    if (searchName.isEmpty()) return null
+
     return try {
+
         val cursor = contentResolver.query(
             android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             arrayOf(
@@ -1213,23 +1220,28 @@ private fun openMayaApp(appName: String): Boolean {
                 android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
             ),
             "${android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
-            arrayOf("%$name%"),
+            arrayOf("%$searchName%"),
             null
         )
 
         cursor?.use {
             if (it.moveToFirst()) {
-                val number = it.getString(1)
-                number
+                it.getString(
+                    it.getColumnIndexOrThrow(
+                        android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
+                    )
+                )
             } else {
                 null
             }
         }
 
-        } catch (e: Exception) {
+    } catch (e: Exception) {
+        android.util.Log.e("MAYA_CONTACT", "Contact search failed", e)
         null
     }
 }
+
 
 private fun askMaya(question: String) {
 
