@@ -656,6 +656,7 @@ val isWifiCommand =
                                         .trim()
                                         .replace(Regex("\\s+"), " ")
 
+                                    speakReply("मैं $contactName नाम खोज रही हूँ।")
                                     val number = searchContactNumber(contactName)
 
                                     if (number != null) {
