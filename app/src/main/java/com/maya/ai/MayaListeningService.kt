@@ -742,13 +742,30 @@ command.contains("sound") ||
     )
 }
 
-command.contains("battery") ||
-    command.contains("बैटरी") -> {
+command.contains("battery settings") ||
+    command.contains("बैटरी सेटिंग") ||
+    command.contains("battery saver") -> {
     openDeviceSettings(
         android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
         "Battery Settings"
     )
 }
+
+command.contains("battery") ||
+    command.contains("बैटरी") -> {
+    val batteryManager =
+        getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
+
+    val level = batteryManager.getIntProperty(
+        android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY
+    )
+
+    if (level in 0..100) {
+        speakReply("आपके फोन की बैटरी $level प्रतिशत है।")
+    } else {
+        speakReply("माफ कीजिए, बैटरी प्रतिशत पता नहीं चल पाया।")
+    }
+    }
 
 command.contains("mobile network") ||
     command.contains("sim settings") ||
