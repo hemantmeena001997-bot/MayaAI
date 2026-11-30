@@ -125,7 +125,7 @@ class MayaListeningService : Service() {
             if (status == TextToSpeech.SUCCESS) {
                 val result = speaker?.setLanguage(Locale("hi", "IN"))
 
-                ttsReady = result >= TextToSpeech.LANG_AVAILABLE
+                ttsReady = result != null && result >= TextToSpeech.LANG_AVAILABLE
 
                 speaker?.setOnUtteranceProgressListener(
                     object : UtteranceProgressListener() {
@@ -438,21 +438,11 @@ class MayaListeningService : Service() {
     android.widget.Toast.LENGTH_LONG
 ).show()
                             android.util.Log.d("MAYA_CONTACT", "Recognized words: $words")
-                            
-val isWifiCommand =
-    command.contains("wifi") ||
-    command.contains("wi-fi") ||
-    command.contains("wi fi") ||
-    command.contains("वाईफाई") ||
-    command.contains("वाई फाई") ||
-    command.contains("वाई-फाई") ||
-    command.contains("वाइ-फाई") ||
-    command.contains("वाइफाइ") ||
-    command.contains("वायफाय") ||
-    command.contains("वाईफाय")
     
     
                             when {
+                                handleAdvancedSettingCommand(command) -> {
+                                }
     
     command.contains("number") ||
     command.contains("mobile number") ||
@@ -516,9 +506,6 @@ val isWifiCommand =
         speakReply("माफ कीजिए, बैटरी प्रतिशत पता नहीं चल पाया।")
     }
     }
-    handleAdvancedSettingCommand(command) -> {
-    }
-
                                 command.contains("flashlight") ||
                                 command.contains("फ्लैशलाइट") ||
                                 command.contains("torch") ||
@@ -879,36 +866,84 @@ private fun handleAdvancedSettingCommand(command: String): Boolean {
     when {
 
         // Wi-Fi
-        c.contains("wifi") ||
-        c.contains("wi-fi") ||
-        c.contains("wi fi") ||
-        c.contains("वाईफाई") ||
-        c.contains("वाई फाई") ||
-        c.contains("वाई-फाई") ||
-        c.contains("वाइ-फाई") -> {
-            open(android.provider.Settings.ACTION_WIFI_SETTINGS, "Wi-Fi Settings")
-        }
-
-        // Bluetooth
-        c.contains("bluetooth") ||
-        c.contains("ब्लूटूथ") -> {
-            open(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS, "Bluetooth Settings")
-        }
-
-        // Hotspot
-c.contains("hotspot") ||
-c.contains("हॉटस्पॉट") ||
-c.contains("हॉट स्पॉट") -> {
-    open(android.provider.Settings.ACTION_WIRELESS_SETTINGS, "Hotspot Settings")
+(
+    c.contains("wifi") ||
+    c.contains("wi-fi") ||
+    c.contains("wi fi") ||
+    c.contains("वाईफाई") ||
+    c.contains("वाई फाई") ||
+    c.contains("वाई-फाई") ||
+    c.contains("वाइ-फाई")
+) &&
+!c.contains("hotspot") &&
+!c.contains("हॉटस्पॉट") -> {
+    try {
+        open(
+            android.provider.Settings.ACTION_WIFI_SETTINGS,
+            "Wi-Fi Settings"
+        )
+    } catch (e: Exception) {
+        Log.e("MAYA_WIFI", "Wi-Fi Settings Error", e)
+        speakReply("Wi-Fi Settings नहीं खुल पाईं।")
+    }
 }
 
-        // Airplane Mode
-        c.contains("airplane") ||
-        c.contains("flight mode") ||
-        c.contains("एयरप्लेन") ||
-        c.contains("फ्लाइट मोड") -> {
-            open(android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS, "Airplane Mode Settings")
+        // Bluetooth
+c.contains("bluetooth") ||
+c.contains("ब्लूटूथ") -> {
+    try {
+        open(
+            android.provider.Settings.ACTION_BLUETOOTH_SETTINGS,
+            "Bluetooth Settings"
+        )
+    } catch (e: Exception) {
+        Log.e("MAYA_BLUETOOTH", "Bluetooth Settings Error", e)
+        speakReply("Bluetooth Settings नहीं खुल पाईं।")
+    }
+}
+
+   // Hotspot
+c.contains("hotspot") ||
+c.contains("wi-fi hotspot") ||
+c.contains("personal hotspot") ||
+c.contains("हॉटस्पॉट") ||
+c.contains("वाईफाई हॉटस्पॉट") ||
+c.contains("पर्सनल हॉटस्पॉट") -> {
+    try {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val intent = Intent(
+                android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY
+            )
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            speakReply("Hotspot और Internet Settings खोल रही हूँ।")
+        } else {
+            open(
+                android.provider.Settings.ACTION_WIRELESS_SETTINGS,
+                "Wireless Settings"
+            )
         }
+    } catch (e: Exception) {
+        Log.e("MAYA_HOTSPOT", "Hotspot Settings Error", e)
+        speakReply("Hotspot Settings नहीं खुल पाईं।")
+    }
+}     
+
+        // Airplane Mode
+c.contains("airplane") ||
+c.contains("flight mode") ||
+c.contains("एयरप्लेन") ||
+c.contains("फ्लाइट मोड") -> {
+    try {
+        open(
+            android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS,
+            "Airplane Mode Settings"
+        )
+    } catch (e: Exception) {
+        Log.e("MAYA_AIRPLANE", "Airplane Settings Error", e)
+        speakReply("Airplane Mode Settings नहीं खुल पाईं।")
+    }
+}
 
         // Mobile Network and SIM
         c.contains("mobile network") ||
@@ -917,43 +952,70 @@ c.contains("हॉट स्पॉट") -> {
         c.contains("मोबाइल नेटवर्क") ||
         c.contains("मोबाइल डेटा") ||
         c.contains("सिम सेटिंग") -> {
-            open(android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS, "Mobile Network Settings")
-        }
+          try {
+            open(
+            android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
+            "Mobile Network Settings"
+        )
+    } catch (e: Exception) {
+        Log.e("MAYA_NETWORK", "Network Settings Error", e)
+        speakReply("Mobile Network Settings नहीं खुल पाईं।")
+    }
+}
 
         // Location
-        c.contains("location") ||
-        c.contains("gps") ||
-        c.contains("लोकेशन") ||
-        c.contains("जीपीएस") -> {
-            open(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS, "Location Settings")
-        }
+c.contains("location") ||
+c.contains("gps") ||
+c.contains("लोकेशन") ||
+c.contains("जीपीएस") -> {
+    try {
+        open(
+            android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS,
+            "Location Settings"
+        )
+    } catch (e: Exception) {
+        Log.e("MAYA_LOCATION", "Location Settings Error", e)
+        speakReply("Location Settings नहीं खुल पाईं।")
+    }
+}
 
         // Brightness
-        c.contains("brightness") ||
-        c.contains("ब्राइटनेस") -> {
-            val percent = Regex("""\d{1,3}""").find(c)?.value?.toIntOrNull()
+c.contains("brightness") ||
+c.contains("ब्राइटनेस") -> {
+    try {
+        val percent = Regex("""\d{1,3}""")
+            .find(c)?.value?.toIntOrNull()
 
-            if (percent == null) {
-                open(android.provider.Settings.ACTION_DISPLAY_SETTINGS, "Display Settings")
-            } else if (!android.provider.Settings.System.canWrite(this)) {
-                val intent = Intent(
-                    android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                    android.net.Uri.parse("package:$packageName")
-                )
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(intent)
-                speakReply("Brightness बदलने की अनुमति दीजिए।")
-            } else {
-                val level = (percent.coerceIn(0, 100) * 255) / 100
+        if (percent == null) {
+            open(
+                android.provider.Settings.ACTION_DISPLAY_SETTINGS,
+                "Display Settings"
+            )
+        } else if (!android.provider.Settings.System.canWrite(this)) {
+            val intent = Intent(
+                android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                android.net.Uri.parse("package:$packageName")
+            )
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            speakReply("Brightness बदलने की अनुमति दीजिए।")
+        } else {
+            val safePercent = percent.coerceIn(0, 100)
+            val level = (safePercent * 255) / 100
 
-                android.provider.Settings.System.putInt(
-                    contentResolver,
-                    android.provider.Settings.System.SCREEN_BRIGHTNESS,
-                    level
-                )
-                speakReply("Brightness $percent प्रतिशत कर दी है।")
-            }
+            android.provider.Settings.System.putInt(
+                contentResolver,
+                android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                level
+            )
+
+            speakReply("Brightness $safePercent प्रतिशत कर दी है।")
         }
+    } catch (e: Exception) {
+        Log.e("MAYA_BRIGHTNESS", "Brightness Error", e)
+        speakReply("Brightness Error: ${e.javaClass.simpleName}")
+    }
+}
 
         // Volume
 c.contains("volume") ||
@@ -1032,23 +1094,28 @@ c.contains("परेशान न करें") -> {
     Log.e("MAYA_DND", "DND Settings Error", e)
     speakReply("DND Error: ${e.javaClass.simpleName}")
     }
-            } else {
-                val turnOff =
-                    c.contains("बंद") || c.contains("off")
+  } else {
+    try {
+        val turnOff =
+            c.contains("बंद") || c.contains("off")
 
-                manager.setInterruptionFilter(
-                    if (turnOff)
-                        android.app.NotificationManager.INTERRUPTION_FILTER_ALL
-                    else
-                        android.app.NotificationManager.INTERRUPTION_FILTER_NONE
-                )
+        manager.setInterruptionFilter(
+            if (turnOff)
+                android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+            else
+                android.app.NotificationManager.INTERRUPTION_FILTER_NONE
+        )
 
-                speakReply(
-                    if (turnOff) "Do Not Disturb बंद कर दिया।"
-                    else "Do Not Disturb चालू कर दिया।"
-                )
+        speakReply(
+            if (turnOff) "Do Not Disturb बंद कर दिया।"
+            else "Do Not Disturb चालू कर दिया।"
+        )
+    } catch (e: Exception) {
+        Log.e("MAYA_DND", "DND Change Error", e)
+        speakReply("DND Error: ${e.javaClass.simpleName}")
+    }
             }
-        }
+}
 
         // Display
         c.contains("display") ||
@@ -1068,17 +1135,16 @@ c.contains("परेशान न करें") -> {
             open(android.provider.Settings.ACTION_SOUND_SETTINGS, "Sound Settings")
         }
 
-        // Battery Settings only
+                // Battery Settings only
         c.contains("battery settings") ||
         c.contains("battery saver") ||
         c.contains("बैटरी सेटिंग") ||
         c.contains("बैटरी सेवर") -> {
-          open(
-        android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
-        "Battery Settings"
-    )
-}
-
+            open(
+                android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
+                "Battery Settings"
+            )
+        }
         // Privacy
         c.contains("privacy") ||
         c.contains("प्राइवेसी") -> {
@@ -1133,16 +1199,32 @@ c.contains("नोटिफिकेशन") -> {
         }
 
         // NFC
-        c.contains("nfc") ||
-        c.contains("एनएफसी") -> {
-            open(android.provider.Settings.ACTION_NFC_SETTINGS, "NFC Settings")
-        }
+c.contains("nfc") ||
+c.contains("एनएफसी") -> {
+    try {
+        open(
+            android.provider.Settings.ACTION_NFC_SETTINGS,
+            "NFC Settings"
+        )
+    } catch (e: Exception) {
+        Log.e("MAYA_NFC", "NFC Settings Error", e)
+        speakReply("NFC Settings नहीं खुल पाईं।")
+    }
+}
 
         // VPN
-        c.contains("vpn") ||
-        c.contains("वीपीएन") -> {
-            open(android.provider.Settings.ACTION_VPN_SETTINGS, "VPN Settings")
-        }
+c.contains("vpn") ||
+c.contains("वीपीएन") -> {
+    try {
+        open(
+            android.provider.Settings.ACTION_VPN_SETTINGS,
+            "VPN Settings"
+        )
+    } catch (e: Exception) {
+        Log.e("MAYA_VPN", "VPN Settings Error", e)
+        speakReply("VPN Settings नहीं खुल पाईं।")
+    }
+}
 
         // Main Settings
         c == "settings" ||
