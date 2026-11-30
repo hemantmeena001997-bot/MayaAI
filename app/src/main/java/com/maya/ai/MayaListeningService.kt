@@ -910,13 +910,12 @@ c.contains("हॉटस्पॉट") ||
 c.contains("वाईफाई हॉटस्पॉट") ||
 c.contains("पर्सनल हॉटस्पॉट") -> {
     try {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            val intent = Intent(
-                android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY
-            )
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = Intent("android.settings.TETHER_SETTINGS")
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        if (intent.resolveActivity(packageManager) != null) {
             startActivity(intent)
-            speakReply("Hotspot और Internet Settings खोल रही हूँ।")
+            speakReply("Personal Hotspot Settings खोल रही हूँ।")
         } else {
             open(
                 android.provider.Settings.ACTION_WIRELESS_SETTINGS,
@@ -927,7 +926,7 @@ c.contains("पर्सनल हॉटस्पॉट") -> {
         Log.e("MAYA_HOTSPOT", "Hotspot Settings Error", e)
         speakReply("Hotspot Settings नहीं खुल पाईं।")
     }
-}     
+}
 
         // Airplane Mode
 c.contains("airplane") ||
