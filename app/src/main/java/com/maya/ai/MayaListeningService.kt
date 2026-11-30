@@ -673,15 +673,7 @@ val isWifiCommand =
                                         speakReply("File Manager नहीं मिला।")
                                     }
                                 }
-
-                                command.contains("number") ||
-                                command.contains("phone") ||
-                                command.contains("नंबर") ||
-                                command.contains("मोबाइल") ||
-                                command.contains("फोन") ||
-                                command.contains("खोजो") ||
-                                command.contains("ढूंढो") -> {
-
+                                
                                 command.contains("number") ||
                                 command.contains("phone") ||
                                 command.contains("नंबर") ||
@@ -1274,46 +1266,6 @@ private fun searchContactNumber(name: String): String? {
     }
 }
 
-
-private fun searchContactNumber(name: String): String? {
-
-    if (name.isBlank()) return null
-
-    if (
-        checkSelfPermission(Manifest.permission.READ_CONTACTS) !=
-        PackageManager.PERMISSION_GRANTED
-    ) {
-        return null
-    }
-
-    val projection = arrayOf(
-        ContactsContract.CommonDataKinds.Phone.NUMBER
-    )
-
-    val selection =
-        "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
-
-    val selectionArgs = arrayOf("%$name%")
-
-    contentResolver.query(
-        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-        projection,
-        selection,
-        selectionArgs,
-        null
-    )?.use { cursor ->
-
-        if (cursor.moveToFirst()) {
-            return cursor.getString(
-                cursor.getColumnIndexOrThrow(
-                    ContactsContract.CommonDataKinds.Phone.NUMBER
-                )
-            )
-        }
-    }
-
-    return null
-}
 private fun askMaya(question: String) {
 
         updateNotification("MAYA सोच रही है...")
