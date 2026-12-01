@@ -540,6 +540,39 @@ class MayaListeningService : Service() {
                                     }
                                 }
                                 
+                                
+                                (command.contains("youtube") ||
+                                 command.contains("यूट्यूब")) &&
+                                (
+                                    command.contains("search") ||
+                                    command.contains("find") ||
+                                    command.contains("खोजो") ||
+                                    command.contains("खोज") ||
+                                    command.contains("ढूंढो") ||
+                                    command.contains("चलाओ") ||
+                                    command.contains("बजाओ")
+                                ) -> {
+
+                                    val searchQuery = command
+                                        .replace(Regex("(?i)youtube"), "")
+                                        .replace(
+                                            Regex("(?i)search|find|play|on|in|please|song|music|video|show me"),
+                                            " "
+                                        )
+                                        .replace(
+                                            Regex("यूट्यूब|पर|में|खोजो|खोज|ढूंढो|चलाओ|बजाओ|गाना|गाने|म्यूजिक|सॉन्ग|वीडियो|प्ले|करो|कृपया|का|की|के"),
+                                            " "
+                                        )
+                                        .replace(Regex("\\s+"), " ")
+                                        .trim()
+
+                                    val result = MayaMediaEngine.searchYouTube(
+                                        this@MayaListeningService,
+                                        searchQuery
+                                    )
+                                    speakReply(result.message)
+                                }
+                                
                                 command.contains("pause") ||
                                 command.contains("रोक दो") ||
                                 command.contains("बंद कर दो") ||
