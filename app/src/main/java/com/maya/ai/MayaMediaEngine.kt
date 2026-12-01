@@ -1,0 +1,130 @@
+package com.maya.ai
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.media.session.MediaController
+import android.media.session.PlaybackState
+import android.media.session.MediaSessionManager
+import android.net.Uri
+import android.provider.Settings
+
+object MayaMediaEngine {
+
+    enum class Action { PLAY, PAUSE, TOGGLE, NEXT, PREVIOUS, STOP }
+
+    data class Result(
+        val success: Boolean,
+        val message: String,
+        val packageName: String? = null
+    )
+
+    private fun controllers(context: Context): List<MediaController>? {
+        return try {
+            val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE)
+                    as MediaSessionManager
+            manager.getActiveSessions(
+                ComponentName(context, MayaMediaSessionService::class.java)
+            )
+        } catch (_: SecurityException) {
+            null
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun hasNotificationAccess(context: Context): Boolean {
+        val enabled = Settings.Secure.getString(
+            context.contentResolver,
+            "enabled_notification_listeners"
+        ) ?: return false
+        val component = ComponentName(context, MayaMediaSessionService::class.java)
+        return enabled.split(':').any {
+            ComponentName.unflattenFromString(it) == component
+        }
+    }
+
+    fun openNotificationAccessSettings(context: Context) {
+        context.startActivity(
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+
+    fun control(context: Context, action: Action): Result {
+        val sessions = controllers(context)
+            ?: return Result(
+                false,
+                "Media Control के लिए MAYA को Notification Access देना होगा।"
+            )
+
+        if (sessions.isEmpty()) {
+            return Result(false, "अभी कोई active media session नहीं मिला।")
+        }
+
+        val controller = chooseController(sessions)
+            ?: return Result(false, "किसी supported media player का session नहीं मिला।")
+
+        return try {
+            val controls = controller.transportControls
+            when (action) {
+                Action.PLAY -> controls.play()
+                Action.PAUSE -> controls.pause()
+                Action.TOGGLE -> {
+                    val state = controller.playbackState?.state
+                    if (state == PlaybackState.STATE_PLAYING ||
+                        state == PlaybackState.STATE_BUFFERING
+                    ) controls.pause() else controls.play()
+                }
+                Action.NEXT -> controls.skipToNext()
+                Action.PREVIOUS -> controls.skipToPrevious()
+                Action.STOP -> controls.stop()
+            }
+            Result(true, actionMessage(action), controller.packageName)
+        } catch (_: SecurityException) {
+            Result(false, "इस ऐप ने MAYA को Media Control की अनुमति नहीं दी।")
+        } catch (_: Exception) {
+            Result(false, "इस Media Action को पूरा नहीं कर पाई।")
+        }
+    }
+
+    private fun chooseController(list: List<MediaController>): MediaController? {
+        val playing = list.firstOrNull {
+            val state = it.playbackState?.state
+            state == PlaybackState.STATE_PLAYING ||
+                state == PlaybackState.STATE_BUFFERING
+        }
+        return playing ?: list.firstOrNull()
+    }
+
+    private fun actionMessage(action: Action): String = when (action) {
+        Action.PLAY -> "Media Play कर दिया।"
+        Action.PAUSE -> "Media Pause कर दिया।"
+        Action.TOGGLE -> "Media Playback command भेज दिया।"
+        Action.NEXT -> "Next Track command भेज दिया।"
+        Action.PREVIOUS -> "Previous Track command भेज दिया।"
+        Action.STOP -> "Media Stop command भेज दिया।"
+    }
+
+    /**
+     * Opens YouTube search results. Actual playback depends on YouTube/app state
+     * and Android's supported intents; MAYA does not promise autoplay.
+     */
+    fun searchYouTube(context: Context, query: String): Result {
+        val clean = query.trim()
+        if (clean.isEmpty()) return Result(false, "कौन-सा गाना खोजूँ?")
+        return try {
+            val uri = Uri.parse("https://www.youtube.com/results")
+                .buildUpon()
+                .appendQueryParameter("search_query", clean)
+                .build()
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, uri)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            Result(true, "YouTube पर $clean खोज रही हूँ।")
+        } catch (_: Exception) {
+            Result(false, "YouTube Search नहीं खुल पाई।")
+        }
+    }
+}
