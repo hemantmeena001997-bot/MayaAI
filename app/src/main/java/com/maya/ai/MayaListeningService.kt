@@ -540,6 +540,71 @@ class MayaListeningService : Service() {
                                     }
                                 }
                                 
+                                command.contains("pause") ||
+                                command.contains("रोक दो") ||
+                                command.contains("बंद कर दो") ||
+                                command.contains("पॉज") -> {
+                                    val result = MayaMediaEngine.control(
+                                        this@MayaListeningService,
+                                        MayaMediaEngine.Action.PAUSE
+                                    )
+                                    speakReply(result.message)
+                                }
+
+                                command.contains("resume") ||
+                                command.contains("continue") ||
+                                command.contains("फिर चलाओ") ||
+                                command.contains("दोबारा चलाओ") -> {
+                                    val result = MayaMediaEngine.control(
+                                        this@MayaListeningService,
+                                        MayaMediaEngine.Action.PLAY
+                                    )
+                                    speakReply(result.message)
+                                }
+
+                                command.contains("next track") ||
+                                command.contains("next song") ||
+                                command.contains("अगला गाना") ||
+                                command.contains("अगला ट्रैक") -> {
+                                    val result = MayaMediaEngine.control(
+                                        this@MayaListeningService,
+                                        MayaMediaEngine.Action.NEXT
+                                    )
+                                    speakReply(result.message)
+                                }
+
+                                command.contains("previous track") ||
+                                command.contains("previous song") ||
+                                command.contains("पिछला गाना") ||
+                                command.contains("पिछला ट्रैक") -> {
+                                    val result = MayaMediaEngine.control(
+                                        this@MayaListeningService,
+                                        MayaMediaEngine.Action.PREVIOUS
+                                    )
+                                    speakReply(result.message)
+                                }
+
+                                command.contains("stop music") ||
+                                command.contains("stop the music") ||
+                                command.contains("म्यूजिक बंद") ||
+                                command.contains("गाना बंद") -> {
+                                    val result = MayaMediaEngine.control(
+                                        this@MayaListeningService,
+                                        MayaMediaEngine.Action.STOP
+                                    )
+                                    speakReply(result.message)
+                                }
+
+                                command.contains("play music") ||
+                                command.contains("play song") ||
+                                command.contains("गाना बजाओ") ||
+                                command.contains("गाना चलाओ") -> {
+                                    val result = MayaMediaEngine.control(
+                                        this@MayaListeningService,
+                                        MayaMediaEngine.Action.PLAY
+                                    )
+                                    speakReply(result.message)
+                                }
                                 command.contains("youtube") ||
                                 command.contains("यूट्यूब") -> {
                                     if (openMayaApp("youtube")) {
