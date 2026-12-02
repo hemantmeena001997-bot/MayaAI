@@ -233,7 +233,7 @@ class MayaListeningService : Service() {
                     modelConfig = modelConfig,
                     keywordsFile = getKeywordsFile(1),
                     keywordsScore = 1.5f,
-                    keywordsThreshold = 0.20f
+                    keywordsThreshold = 0.15f
                 )
 
                 val spotter = KeywordSpotter(
