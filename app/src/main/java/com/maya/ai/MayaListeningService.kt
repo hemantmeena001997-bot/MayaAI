@@ -909,7 +909,15 @@ command.contains("होम स्क्रीन") -> {
         speakReply("Home command के लिए Android Settings में MAYA Accessibility Service चालू करें।")
     }
 }
-    
+ 
+                                isAppLaunchCommand(command) -> {
+                                    val openedApp = launchInstalledAppFromVoice(command)
+                                    if (openedApp != null) {
+                                        speakReply("$openedApp खोल रही हूँ।")
+                                    } else {
+                                        speakReply("यह ऐप फोन में नहीं मिला या इसे खोला नहीं जा सका।")
+                                    }
+                                }
 
                                 else -> askMaya(words)
                             }
@@ -1462,6 +1470,100 @@ private fun openMayaApp(appName: String): Boolean {
 
 
     
+
+private fun isAppLaunchCommand(command: String): Boolean {
+    val c = command.lowercase(Locale.ROOT).trim()
+    return c.startsWith("open ") ||
+        c.startsWith("launch ") ||
+        c.startsWith("start ") ||
+        c.startsWith("run ") ||
+        c.startsWith("ओपन ") ||
+        c.endsWith(" खोलो") ||
+        c.endsWith(" खोल दो") ||
+        c.endsWith(" ओपन करो") ||
+        c.endsWith(" kholo") ||
+        c.endsWith(" khol do") ||
+        c.endsWith(" chalao")
+}
+
+private fun launchInstalledAppFromVoice(command: String): String? {
+    val cleaned = command.lowercase(Locale.ROOT)
+        .replace(Regex("(?i)\\b(open|launch|start|run|please|app|application)\\b"), " ")
+        .replace(Regex("खोल दो|खोलो|ओपन करो|ओपन|ऐप खोलो|ऐप|चालू करो|खोलना है"), " ")
+        .replace(Regex("\\b(kholo|khol do|chalao)\\b"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+    val aliases = mapOf(
+        "इंस्टाग्राम" to "instagram", "इंस्टा" to "instagram",
+        "फेसबुक" to "facebook", "फेस बुक" to "facebook",
+        "टेलीग्राम" to "telegram", "स्नैपचैट" to "snapchat",
+        "ट्विटर" to "twitter", "टिकटॉक" to "tiktok",
+        "लिंक्डइन" to "linkedin", "रेडिट" to "reddit",
+        "डिस्कॉर्ड" to "discord", "पिंटरेस्ट" to "pinterest",
+        "थ्रेड्स" to "threads", "स्पॉटिफाई" to "spotify",
+        "व्हाट्सएप" to "whatsapp", "व्हाट्स ऐप" to "whatsapp"
+    )
+    val requested = aliases[cleaned] ?: cleaned
+    val normalizedRequest = requested.replace(Regex("[^\\p{L}\\p{N}]"), "")
+    if (normalizedRequest.length < 2) return null
+
+    val packageAliases = mapOf(
+        "instagram" to "com.instagram.android",
+        "facebook" to "com.facebook.katana",
+        "telegram" to "org.telegram.messenger",
+        "snapchat" to "com.snapchat.android",
+        "twitter" to "com.twitter.android",
+        "x" to "com.twitter.android",
+        "tiktok" to "com.zhiliaoapp.musically",
+        "threads" to "com.instagram.barcelona",
+        "linkedin" to "com.linkedin.android",
+        "reddit" to "com.reddit.frontpage",
+        "pinterest" to "com.pinterest",
+        "discord" to "com.discord",
+        "spotify" to "com.spotify.music",
+        "sharechat" to "in.mohalla.sharechat",
+        "whatsapp" to "com.whatsapp",
+        "whatsappbusiness" to "com.whatsapp.w4b"
+    )
+
+    return try {
+        val preferredPackage = packageAliases[normalizedRequest]
+        if (preferredPackage != null) {
+            val preferredIntent = packageManager.getLaunchIntentForPackage(preferredPackage)
+            if (preferredIntent != null) {
+                preferredIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(preferredIntent)
+                return packageManager.getApplicationLabel(
+                    packageManager.getApplicationInfo(preferredPackage, 0)
+                ).toString()
+            }
+        }
+
+        val installedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+        val match = installedApps.firstOrNull { info ->
+            val label = packageManager.getApplicationLabel(info).toString()
+            label.replace(Regex("[^\\p{L}\\p{N}]"), "")
+                .equals(normalizedRequest, ignoreCase = true)
+        } ?: installedApps.firstOrNull { info ->
+            val label = packageManager.getApplicationLabel(info).toString()
+                .replace(Regex("[^\\p{L}\\p{N}]"), "")
+            label.length >= 3 && normalizedRequest.length >= 3 &&
+                (label.contains(normalizedRequest, ignoreCase = true) ||
+                    normalizedRequest.contains(label, ignoreCase = true))
+        } ?: return null
+
+        val launchIntent = packageManager.getLaunchIntentForPackage(match.packageName)
+            ?: return null
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(launchIntent)
+        packageManager.getApplicationLabel(match).toString()
+    } catch (e: Exception) {
+        Log.e("MAYA_APP_LAUNCH", "Could not open requested app: $command", e)
+        null
+    }
+}
+
 private fun searchContactNumber(name: String): String? {
 
     if (
