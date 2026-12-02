@@ -639,18 +639,6 @@ class MayaListeningService : Service() {
                                     speakReply(result.message)
                                 }
 
-                                command.contains("play music") ||
-                                command.contains("play song") ||
-                                command.contains("गाना बजाओ") ||
-                                command.contains("play") ||
-                                command.contains("प्ले") ||
-                                command.contains("गाना चलाओ") -> {
-                                    val result = MayaMediaEngine.control(
-                                        this@MayaListeningService,
-                                        MayaMediaEngine.Action.PLAY
-                                    )
-                                    speakReply(result.message)
-                                }
                                 command.contains("youtube") ||
                                 command.contains("यूट्यूब") -> {
                                     if (openMayaApp("youtube")) {
