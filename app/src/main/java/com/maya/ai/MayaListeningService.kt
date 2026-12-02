@@ -1,6 +1,7 @@
 package com.maya.ai
 
 import android.media.AudioAttributes
+import android.net.Uri
 import android.util.Log
 import android.Manifest
 import android.app.Notification
@@ -664,6 +665,44 @@ class MayaListeningService : Service() {
                                     }
                                 }
 
+                                (command.contains("whatsapp") || command.contains("व्हाट्सएप") || command.contains("व्हाट्स ऐप")) &&
+                                    (command.contains("message") || command.contains("msg") || command.contains("text") || command.contains("मैसेज")) -> {
+                                    val match = Regex(
+                                        """(?i)(?:whatsapp|व्हाट्सएप|व्हाट्स ऐप)\\s+(?:message|msg|text|मैसेज)\\s+(?:to\\s+)?(.+?)\\s+(?:saying|that says|लिखो|बोलो)\\s+(.+)"""
+                                    ).find(command)
+                                    if (match == null) {
+                                        speakReply("कृपया कहें: WhatsApp message to नाम saying संदेश।")
+                                    } else {
+                                        val contactName = match.groupValues[1].trim()
+                                        val messageText = match.groupValues[2].trim()
+                                        val rawNumber = searchContactNumber(contactName)
+                                        if (rawNumber.isNullOrBlank()) {
+                                            speakReply("यह कॉन्टैक्ट नहीं मिला। Contacts की अनुमति जाँचें।")
+                                        } else {
+                                            var digits = rawNumber.filter { it.isDigit() }
+                                            if (digits.length == 10) digits = "91$digits"
+                                            if (digits.startsWith("0") && digits.length == 11) digits = digits.drop(1)
+                                            if (digits.length < 10) {
+                                                speakReply("इस कॉन्टैक्ट का WhatsApp नंबर सही नहीं लग रहा।")
+                                            } else {
+                                                try {
+                                                    val uri = Uri.parse("https://wa.me/$digits")
+                                                        .buildUpon()
+                                                        .appendQueryParameter("text", messageText)
+                                                        .build()
+                                                    startActivity(
+                                                        Intent(Intent.ACTION_VIEW, uri)
+                                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    )
+                                                    speakReply("संदेश तैयार है। भेजने से पहले WhatsApp में नाम और संदेश जाँचकर Send दबाइए।")
+                                                } catch (_: Exception) {
+                                                    speakReply("WhatsApp संदेश तैयार नहीं हो पाया।")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 command.contains("whatsapp") ||
                                 command.contains("व्हाट्सएप") ||
                                 command.contains("व्हाट्स ऐप") -> {
@@ -719,6 +758,29 @@ class MayaListeningService : Service() {
                                         speakReply("Gallery खोल रही हूँ।")
                                     } else {
                                         speakReply("Gallery नहीं मिली।")
+                                    }
+                                }
+
+                                (command.startsWith("call ") || command.startsWith("dial ") ||
+                                    command.startsWith("कॉल करो ") || command.startsWith("कॉल लगाओ ") ||
+                                    command.contains(" को कॉल करो") || command.contains(" को फोन करो")) -> {
+                                    val contactName = command
+                                        .replace(Regex("(?i)^(please\\s+)?(call|dial)\\s+"), "")
+                                        .replace(Regex("(\\s+को)?\\s*(कॉल करो|कॉल लगाओ|फोन करो)$"), "")
+                                        .trim()
+                                    val number = searchContactNumber(contactName)
+                                    if (number.isNullOrBlank()) {
+                                        speakReply("यह कॉन्टैक्ट नहीं मिला। Contacts की अनुमति जाँचें।")
+                                    } else {
+                                        try {
+                                            startActivity(
+                                                Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                            speakReply("$contactName का नंबर डायलर में तैयार है। कॉल करने से पहले नंबर जाँचकर Call दबाइए।")
+                                        } catch (_: Exception) {
+                                            speakReply("डायलर नहीं खुल पाया।")
+                                        }
                                     }
                                 }
 
