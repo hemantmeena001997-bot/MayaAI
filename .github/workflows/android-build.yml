@@ -8,6 +8,13 @@ on:
       - main
       - architecture/beyond-ultimate
 
+permissions:
+  contents: read
+
+concurrency:
+  group: maya-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
