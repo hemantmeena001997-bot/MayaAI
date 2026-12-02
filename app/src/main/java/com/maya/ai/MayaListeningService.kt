@@ -290,11 +290,6 @@ class MayaListeningService : Service() {
                                 shortBuffer[i] / 32768.0f
                             }
 
-                            android.util.Log.d(
-                                "MAYA_AUDIO",
-                                "Audio samples received: $count"
-                            )
-
                             stream.acceptWaveform(samples, 16000)
 
                             while (spotter.isReady(stream)) {
@@ -440,14 +435,7 @@ class MayaListeningService : Service() {
                         if (!words.isNullOrBlank()) {
 
                             val command = words.lowercase(Locale.ROOT)
-                            android.widget.Toast.makeText(
-    applicationContext,
-    "MAYA ने सुना: $words",
-    android.widget.Toast.LENGTH_LONG
-).show()
-                            android.util.Log.d("MAYA_CONTACT", "Recognized words: $words")
-    
-    
+                            
                             when {
                                 handleAdvancedSettingCommand(command) -> {
                                 }
@@ -1631,7 +1619,7 @@ private fun launchInstalledAppFromVoice(command: String): String? {
         startActivity(launchIntent)
         packageManager.getApplicationLabel(match).toString()
     } catch (e: Exception) {
-        Log.e("MAYA_APP_LAUNCH", "Could not open requested app: $command", e)
+        Log.e("MAYA_APP_LAUNCH", "Could not open requested app", e)
         null
     }
 }
