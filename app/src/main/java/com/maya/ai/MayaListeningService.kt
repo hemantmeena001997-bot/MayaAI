@@ -583,18 +583,28 @@ class MayaListeningService : Service() {
                                     speakReply(result.message)
                                 }
 
+                                
                                 command.contains("resume") ||
                                 command.contains("continue") ||
-                                command.contains("फिर से चलाओ") ||
+                                command.contains("play") ||
                                 command.contains("फिर से चलाओ") ||
                                 command.contains("फिर चलाओ") ||
-                                command.contains("दोबारा चलाओ") -> {
+                                command.contains("दोबारा चलाओ") ||
+                                command.contains("गाना चालू करो") ||
+                                command.contains("गाना चलाओ") ||
+                                command.contains("म्यूजिक चालू करो") ||
+                                command.contains("म्यूज़िक चालू करो") ||
+                                command.contains("संगीत चालू करो") ||
+                                command.contains("गाना शुरू करो") ||
+                                command.contains("म्यूजिक शुरू करो") ||
+                                command.contains("प्ले करो") -> {
                                     val result = MayaMediaEngine.control(
                                         this@MayaListeningService,
                                         MayaMediaEngine.Action.PLAY
                                     )
                                     speakReply(result.message)
                                 }
+
 
                                 command.contains("next track") ||
                                 command.contains("next song") ||
