@@ -447,10 +447,7 @@ class MayaListeningService : Service() {
     command.contains("number") ||
     command.contains("mobile number") ||
     command.contains("नंबर") ||
-    command.contains("मोबाइल") ||
-    command.contains("खोजो") ||
-    command.contains("ढूंढो") ||
-    command.contains("खोज") -> {
+    command.contains("मोबाइल") -> {
 
         val contactName = command
             .replace(
