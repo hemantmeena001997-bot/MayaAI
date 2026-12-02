@@ -546,8 +546,15 @@ class MayaListeningService : Service() {
                                 }
                                 
                                 
-                                (command.contains("youtube") ||
-                                 command.contains("यूट्यूब")) &&
+                                (
+                                    command.contains("youtube") ||
+                                    command.contains("यूट्यूब") ||
+                                    (command.startsWith("play ") && !command.contains("play store")) ||
+                                    command.startsWith("बजाओ ") ||
+                                    command.startsWith("चलाओ ") ||
+                                    command.contains("भजन") ||
+                                    command.contains("bhajan")
+                                ) &&
                                 (
                                     command.contains("search") ||
                                     command.contains("find") ||
@@ -555,7 +562,10 @@ class MayaListeningService : Service() {
                                     command.contains("खोज") ||
                                     command.contains("ढूंढो") ||
                                     command.contains("चलाओ") ||
-                                    command.contains("बजाओ")
+                                    command.contains("बजाओ") ||
+                                    command.contains("play") ||
+                                    command.contains("भजन") ||
+                                    command.contains("bhajan")
                                 ) -> {
 
                                     val searchQuery = command
