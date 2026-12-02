@@ -1,5 +1,6 @@
 package com.maya.ai
 
+import android.media.AudioAttributes
 import android.util.Log
 import android.Manifest
 import android.app.Notification
@@ -123,6 +124,12 @@ class MayaListeningService : Service() {
         speaker = TextToSpeech(this) { status ->
 
             if (status == TextToSpeech.SUCCESS) {
+                speaker?.setAudioAttributes(
+    AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+)
                 val result = speaker?.setLanguage(Locale("hi", "IN"))
 
                 ttsReady = result != null && result >= TextToSpeech.LANG_AVAILABLE
