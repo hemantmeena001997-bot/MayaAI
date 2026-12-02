@@ -893,6 +893,22 @@ command.contains("settings") ||
         speakReply("Settings नहीं खोल पाई।")
     }
     }
+
+command.trim() in setOf(
+    "home", "go home", "go to home", "open home",
+    "open home screen", "go to home screen", "home screen",
+    "होम", "होम स्क्रीन", "होम स्क्रीन पर जाओ", "होम पर जाओ"
+) ||
+command.contains("go home") ||
+command.contains("home screen") ||
+command.contains("होम स्क्रीन") -> {
+    val accessibility = MayaAccessibilityService.instance
+    if (accessibility?.goHome() == true) {
+        speakReply("Home Screen खोल रही हूँ।")
+    } else {
+        speakReply("Home command के लिए Android Settings में MAYA Accessibility Service चालू करें।")
+    }
+}
     
 
                                 else -> askMaya(words)

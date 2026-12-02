@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -154,7 +155,13 @@ messageState.value =
 onDeviceInfo = {
     messageState.value =
         MayaAndroidControl.getDeviceInfo()
-}
+},
+            onMediaAccess = {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            },
+            onAccessibilityAccess = {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
         )
     }
 
@@ -262,7 +269,9 @@ fun MayaScreen(
     onTalk: () -> Unit,
     onSelectModel: () -> Unit,
     onAskOffline: (String) -> Unit,
-    onDeviceInfo: () -> Unit
+    onDeviceInfo: () -> Unit,
+    onMediaAccess: () -> Unit,
+    onAccessibilityAccess: () -> Unit
 ) {
 
     val purple = Color(0xFF7C4DFF)
@@ -407,6 +416,26 @@ Button(
 ) {
     Text("📱 PHONE INFORMATION")
 }
+
+            Spacer(Modifier.height(12.dp))
+
+            Button(
+                onClick = onMediaAccess,
+                modifier = Modifier.fillMaxWidth().height(55.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = blue)
+            ) {
+                Text("🎵 ENABLE MEDIA CONTROL")
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Button(
+                onClick = onAccessibilityAccess,
+                modifier = Modifier.fillMaxWidth().height(55.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = purple)
+            ) {
+                Text("🏠 ENABLE HOME CONTROL")
+            }
 
             Spacer(Modifier.height(15.dp))
 
