@@ -571,6 +571,8 @@ class MayaListeningService : Service() {
                                 }
                                 
                                 command.contains("pause") ||
+                                command.contains("रोक") ||
+                                command.contains("पॉज़") ||
                                 command.contains("रोक दो") ||
                                 command.contains("बंद कर दो") ||
                                 command.contains("पॉज") -> {
@@ -583,6 +585,8 @@ class MayaListeningService : Service() {
 
                                 command.contains("resume") ||
                                 command.contains("continue") ||
+                                command.contains("फिर से चलाओ") ||
+                                command.contains("फिर से चलाओ") ||
                                 command.contains("फिर चलाओ") ||
                                 command.contains("दोबारा चलाओ") -> {
                                     val result = MayaMediaEngine.control(
@@ -628,6 +632,8 @@ class MayaListeningService : Service() {
                                 command.contains("play music") ||
                                 command.contains("play song") ||
                                 command.contains("गाना बजाओ") ||
+                                command.contains("play") ||
+                                command.contains("प्ले") ||
                                 command.contains("गाना चलाओ") -> {
                                     val result = MayaMediaEngine.control(
                                         this@MayaListeningService,
