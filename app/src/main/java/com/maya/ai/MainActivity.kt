@@ -150,7 +150,6 @@ messageState.value =
             } else {
                 Log.w("MAYA_PERMISSION", "Camera permission denied; flashlight commands will be unavailable")
             }
-            startMayaService()
         }
 
         override fun onCreate(savedInstanceState: Bundle?) {
@@ -299,7 +298,8 @@ onDeviceInfo = {
         Log.i("MAYA_STARTUP", "continueToMicrophonePermission; granted=$granted")
 
         if (granted) {
-            messageState.value = "माइक्रोफोन अनुमति मिल गई। MAYA की बाकी जरूरी permissions जाँच रही हूँ..."
+            messageState.value = "माइक्रोफोन अनुमति मिल गई। MAYA Voice Service शुरू कर रही है..."
+            startMayaService()
             requestOptionalPermissionsThenStart()
         } else {
             messageState.value = "माइक्रोफोन अनुमति माँगी जा रही है..."
@@ -330,7 +330,6 @@ onDeviceInfo = {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
             return
         }
-        startMayaService()
     }
 
     private fun showMicrophonePermissionNotification() {
