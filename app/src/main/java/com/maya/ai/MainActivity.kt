@@ -141,6 +141,10 @@ messageState.value =
     // Do not restore an old reply into the startup/permission status area.
     // A stale "Microphone permission is required" message can hide the live state.
     messageState.value = "MAYA तैयार है। माइक्रोफोन की स्थिति जाँची जा रही है..."
+    val savedReply = MayaSecureStorage.getLastReply(this)
+    if (!savedReply.isNullOrBlank()) {
+        Log.d("MAYA_STARTUP", "A saved MAYA reply exists; live startup status takes precedence.")
+    }
     
     setContent {
         MayaScreen(
