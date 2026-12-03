@@ -678,11 +678,15 @@ class MayaListeningService : Service() {
 
                                 (command.contains("whatsapp") || command.contains("व्हाट्सएप") || command.contains("व्हाट्स ऐप")) &&
                                     (command.contains("message") || command.contains("msg") || command.contains("text") || command.contains("मैसेज")) -> {
-                                    val match = Regex(
+                                    val englishMatch = Regex(
                                         """(?i)(?:whatsapp|व्हाट्सएप|व्हाट्स ऐप)\\s+(?:message|msg|text|मैसेज)\\s+(?:to\\s+)?(.+?)\\s+(?:saying|that says|लिखो|बोलो)\\s+(.+)"""
                                     ).find(words)
+                                    val hindiMatch = Regex(
+                                        """(?i)(?:whatsapp|व्हाट्सएप|व्हाट्स ऐप)\\s+(.+?)\\s+को\\s+(?:message|मैसेज)\\s+(?:भेजो|भेजना है|भेज दो)\\s+(.+)"""
+                                    ).find(words)
+                                    val match = englishMatch ?: hindiMatch
                                     if (match == null) {
-                                        speakReply("कृपया कहें: WhatsApp message to नाम saying संदेश।")
+                                        speakReply("कृपया कहें: WhatsApp message to नाम saying संदेश, या WhatsApp नाम को message भेजो संदेश।")
                                     } else {
                                         val contactName = match.groupValues[1].trim()
                                         val messageText = match.groupValues[2].trim()
