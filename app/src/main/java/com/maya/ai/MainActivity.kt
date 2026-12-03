@@ -130,9 +130,14 @@ messageState.value =
             ActivityResultContracts.RequestPermission()
         ) { granted ->
             if (granted) {
+                messageState.value = "माइक्रोफोन अनुमति मिल गई। MAYA Voice Service शुरू कर रही है..."
                 requestOptionalPermissionsThenStart()
             } else {
-                messageState.value = "माइक्रोफोन की अनुमति जरूरी है। MAYA सुन नहीं सकती।"
+                // Microphone is optional for opening and using MAYA's non-voice features.
+                // Never close the Activity or start a microphone foreground service after denial.
+                messageState.value = "माइक्रोफोन अनुमति नहीं मिली। MAYA खुली रहेगी; Voice सुनने के लिए अनुमति दें। Offline Model और Phone Information उपलब्ध हैं।"
+                Log.w("MAYA_PERMISSION", "RECORD_AUDIO denied; keeping MAYA UI available")
+                showMicrophonePermissionNotification()
             }
         }
 
@@ -326,6 +331,66 @@ onDeviceInfo = {
             return
         }
         startMayaService()
+    }
+
+    private fun showMicrophonePermissionNotification() {
+        // Android 13+ blocks drawer notifications when POST_NOTIFICATIONS is denied.
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.w("MAYA_NOTIFICATION", "Cannot show permission reminder: notifications permission is denied")
+            return
+        }
+
+        try {
+            val channelId = "maya_permission_status"
+            val manager = getSystemService(android.app.NotificationManager::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                manager.getNotificationChannel(channelId) == null
+            ) {
+                manager.createNotificationChannel(
+                    android.app.NotificationChannel(
+                        channelId,
+                        "MAYA Status",
+                        android.app.NotificationManager.IMPORTANCE_DEFAULT
+                    ).apply {
+                        description = "MAYA readiness and permission status"
+                        setShowBadge(false)
+                    }
+                )
+            }
+
+            val openIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            val pendingIntent = android.app.PendingIntent.getActivity(
+                this,
+                1103,
+                openIntent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                    android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                android.app.Notification.Builder(this, channelId)
+            } else {
+                @Suppress("DEPRECATION")
+                android.app.Notification.Builder(this)
+            }.setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentTitle("MAYA AI तैयार है")
+                .setContentText("Voice चालू करने के लिए Microphone permission दें।")
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(false)
+                .setOngoing(true)
+                .build()
+
+            manager.notify(1103, notification)
+        } catch (error: Exception) {
+            Log.e("MAYA_NOTIFICATION", "Could not show MAYA permission notification", error)
+        }
     }
 
     private fun startMayaService() {
