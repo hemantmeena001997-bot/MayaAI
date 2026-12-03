@@ -144,6 +144,7 @@ class MayaListeningService : Service() {
                             mainHandler.post {
                                 if (!serviceStopping) {
                                     if (conversationMode) {
+                                        resetConversationTimeout()
                                         startCommandListening()
                                     } else {
                                         startWakeWordListening()
@@ -156,6 +157,7 @@ class MayaListeningService : Service() {
                             mainHandler.post {
                                 if (!serviceStopping) {
                                     if (conversationMode) {
+                                        resetConversationTimeout()
                                         startCommandListening()
                                     } else {
                                         startWakeWordListening()
@@ -405,20 +407,29 @@ class MayaListeningService : Service() {
                     override fun onError(error: Int) {
                         recognizer?.destroy()
                         recognizer = null
-                        conversationMode = false
-                        cancelConversationTimeout()
 
                         if (serviceStopping) return
 
+                        // Keep the short command session alive through ordinary
+                        // no-match / speech-timeout events. The session timer
+                        // returns MAYA to wake-word mode after inactivity.
+                        if (conversationMode && (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                                error == SpeechRecognizer.ERROR_NO_MATCH)) {
+                            mainHandler.postDelayed({
+                                if (!serviceStopping && conversationMode) {
+                                    startCommandListening()
+                                }
+                            }, 700)
+                            return
+                        }
+
+                        conversationMode = false
+                        cancelConversationTimeout()
                         updateNotification("फिर से Wake Word सुनने के लिए तैयार हूँ")
 
                         mainHandler.postDelayed({
                             if (!serviceStopping) {
-                                if (conversationMode) {
-                                    startCommandListening()
-                                } else {
-                                    startWakeWordListening()
-                                }
+                                startWakeWordListening()
                             }
                         }, 1000)
                     }
@@ -434,10 +445,9 @@ class MayaListeningService : Service() {
                         recognizer = null
                         cancelConversationTimeout()
 
-                        // One command per wake-word activation. Do not keep the
-                        // microphone open while media playback continues.
-                        conversationMode = false
-
+                        // Keep the command session open after a recognized
+                        // command. TTS completion restarts listening and the
+                        // inactivity timer returns to wake-word mode.
                         if (!words.isNullOrBlank()) {
 
                             val command = words.lowercase(Locale.ROOT)
