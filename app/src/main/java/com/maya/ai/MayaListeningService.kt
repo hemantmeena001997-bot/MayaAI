@@ -284,24 +284,52 @@ class MayaListeningService : Service() {
                         throw Exception("Audio buffer उपलब्ध नहीं है")
                     }
 
-                    recorder = AudioRecord(
+                    val bufferBytes = maxOf(minBuffer * 2, 8192)
+                    val audioSources = intArrayOf(
                         MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                        16000,
-                        AudioFormat.CHANNEL_IN_MONO,
-                        AudioFormat.ENCODING_PCM_16BIT,
-                        maxOf(minBuffer * 2, 4096)
+                        MediaRecorder.AudioSource.MIC,
+                        MediaRecorder.AudioSource.DEFAULT
                     )
+                    var lastAudioError: Exception? = null
 
+                    for (source in audioSources) {
+                        var candidate: AudioRecord? = null
+                        try {
+                            candidate = AudioRecord(
+                                source,
+                                16000,
+                                AudioFormat.CHANNEL_IN_MONO,
+                                AudioFormat.ENCODING_PCM_16BIT,
+                                bufferBytes
+                            )
+                            if (candidate.state != AudioRecord.STATE_INITIALIZED) {
+                                throw IllegalStateException("AudioRecord source $source initialize नहीं हुआ")
+                            }
+                            candidate.startRecording()
+                            if (candidate.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                                throw IllegalStateException("AudioRecord source $source recording शुरू नहीं कर पाया")
+                            }
+                            recorder = candidate
+                            audioRecord = candidate
+                            Log.i("MAYA_VOICE", "Microphone started with audio source $source")
+                            lastAudioError = null
+                            break
+                        } catch (audioError: Exception) {
+                            lastAudioError = audioError
+                            Log.w("MAYA_VOICE", "Audio source $source failed; trying fallback", audioError)
+                            try {
+                                candidate?.let {
+                                    if (it.recordingState == AudioRecord.RECORDSTATE_RECORDING) it.stop()
+                                    it.release()
+                                }
+                            } catch (_: Exception) {}
+                        }
+                    }
+
+                    recorder = recorder ?: throw Exception(
+                        "माइक्रोफोन शुरू नहीं हुआ: ${lastAudioError?.message ?: "सभी audio source विफल"}"
+                    )
                     audioRecord = recorder
-
-                    if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-                        throw Exception("Microphone शुरू नहीं हुआ")
-                    }
-
-                    recorder.startRecording()
-                    if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                        throw Exception("Microphone recording शुरू नहीं हुई")
-                    }
                     updateNotification("MAYA सुन रही है...")
                     val shortBuffer = ShortArray(1024)
 
