@@ -28,6 +28,9 @@ jobs:
           MANIFEST=app/src/main/AndroidManifest.xml
           grep -q 'android:allowBackup="false"' "$MANIFEST"
           grep -q 'android:usesCleartextTraffic="false"' "$MANIFEST"
+          grep -q 'android.permission.WAKE_LOCK' "$MANIFEST"
+          grep -q 'android.permission.READ_CONTACTS' "$MANIFEST"
+          grep -q 'PowerManager.PARTIAL_WAKE_LOCK' app/src/main/java/com/maya/ai/MayaListeningService.kt
           ! grep -q 'android.permission.QUERY_ALL_PACKAGES' "$MANIFEST"
           grep -q 'MayaSecureStorage.getLastReply(this)' app/src/main/java/com/maya/ai/MainActivity.kt
           grep -q 'MayaSecureStorage.saveLastReply(this, message)' app/src/main/java/com/maya/ai/MayaListeningService.kt
@@ -94,16 +97,16 @@ jobs:
           gradle :app:assembleRelease --stacktrace
 
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/MAYA-Beyond-Ultimate-v3.1-release.apk
-          test -s dist/MAYA-Beyond-Ultimate-v3.1-release.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/MAYA-Beyond-Ultimate-v3.2-release.apk
+          test -s dist/MAYA-Beyond-Ultimate-v3.2-release.apk
 
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs dist/MAYA-Beyond-Ultimate-v3.1-release.apk
+          "$APKSIGNER" verify --verbose --print-certs dist/MAYA-Beyond-Ultimate-v3.2-release.apk
 
       - name: Upload signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MAYA-Beyond-Ultimate-v3.1-Production-Release
-          path: dist/MAYA-Beyond-Ultimate-v3.1-release.apk
+          name: MAYA-Beyond-Ultimate-v3.2-Production-Release
+          path: dist/MAYA-Beyond-Ultimate-v3.2-release.apk
           if-no-files-found: error
