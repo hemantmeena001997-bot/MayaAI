@@ -104,16 +104,39 @@ class MayaListeningService : Service() {
         startId: Int
     ): Int {
 
-        val notification = makeNotification("MAYA शुरू हो रही है...")
+        // A microphone foreground service must never start without RECORD_AUDIO.
+        // This also prevents Android from restoring a stale listening notification.
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            publishToApp("माइक्रोफोन की अनुमति नहीं है। MAYA अभी सुन नहीं रही है।")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            val notification = makeNotification("MAYA Voice Service शुरू हो रही है...")
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (error: SecurityException) {
+            Log.e("MAYA_VOICE", "Microphone foreground-service permission rejected", error)
+            publishToApp("Microphone permission के कारण Voice Service शुरू नहीं हो सकी।")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        } catch (error: RuntimeException) {
+            Log.e("MAYA_VOICE", "Foreground service could not start", error)
+            publishToApp("MAYA Voice Service शुरू नहीं हो सकी: ${error.javaClass.simpleName}")
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
 
         if (!wakeListening && audioThread?.isAlive != true) {
@@ -204,12 +227,14 @@ class MayaListeningService : Service() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            updateNotification("माइक्रोफोन की अनुमति नहीं मिली")
+            publishToApp("माइक्रोफोन की अनुमति नहीं है। MAYA अभी सुन नहीं रही है।")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
             return
         }
 
         wakeListening = true
-        updateNotification("MAYA आवाज़ सुन रही है...")
+        updateNotification("MAYA माइक्रोफोन तैयार कर रही है...")
 
         audioThread = Thread {
 
@@ -265,6 +290,10 @@ class MayaListeningService : Service() {
                     }
 
                     recorder.startRecording()
+                    if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                        throw Exception("Microphone recording शुरू नहीं हुई")
+                    }
+                    updateNotification("MAYA सुन रही है...")
                     val shortBuffer = ShortArray(1024)
 
                     while (wakeListening && !serviceStopping) {
