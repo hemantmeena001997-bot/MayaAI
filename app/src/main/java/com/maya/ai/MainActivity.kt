@@ -209,11 +209,17 @@ onDeviceInfo = {
             receiverRegistered = true
         }
 
-        // The Activity is now visible and can legally start a microphone
-        // foreground service. Register the receiver first to capture every
-        // startup/error status sent by MAYA.
+    }
+
+    override fun onResume() {
+        super.onResume()
+
+        // Start only after the Activity is fully resumed and visible.
+        // Android 14+ restricts microphone foreground services to visible-app
+        // contexts when using while-in-use microphone permission.
         if (!voiceStartupRequested) {
             voiceStartupRequested = true
+            Log.i("MAYA_STARTUP", "Activity resumed; requesting voice foreground service")
             autoStartMayaVoice()
         }
     }
