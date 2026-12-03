@@ -54,7 +54,8 @@ class MainActivity : ComponentActivity() {
     )
 
     private var receiverRegistered = false
-        private var offlineModelPath: String = ""
+    private var voiceStartupRequested = false
+    private var offlineModelPath: String = ""
 
 private val modelPicker =
     registerForActivityResult(
@@ -166,9 +167,8 @@ onDeviceInfo = {
         )
     }
 
-        // Start hands-free listening as soon as MAYA is opened.
-        // Android requires the app to be visible before starting a microphone FGS.
-        autoStartMayaVoice()
+        // Voice startup is intentionally deferred to onStart(), after the
+        // UI receiver is registered, so the first service status is never lost.
     }
 
     private fun autoStartMayaVoice() {
@@ -201,6 +201,14 @@ onDeviceInfo = {
                 ContextCompat.RECEIVER_NOT_EXPORTED
             )
             receiverRegistered = true
+        }
+
+        // The Activity is now visible and can legally start a microphone
+        // foreground service. Register the receiver first to capture every
+        // startup/error status sent by MAYA.
+        if (!voiceStartupRequested) {
+            voiceStartupRequested = true
+            autoStartMayaVoice()
         }
     }
 
