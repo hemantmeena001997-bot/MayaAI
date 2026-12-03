@@ -153,11 +153,26 @@ object MayaMediaEngine {
                 .buildUpon()
                 .appendQueryParameter("search_query", clean)
                 .build()
+            MayaAccessibilityService.requestYouTubeAutoplay(clean)
             context.startActivity(
                 Intent(Intent.ACTION_VIEW, uri)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-            Result(true, "YouTube पर $clean खोज रही हूँ।")
+            val autoPlayReady = try {
+                val enabled = Settings.Secure.getString(
+                    context.contentResolver,
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                ) ?: ""
+                enabled.contains(
+                    ComponentName(context, MayaAccessibilityService::class.java).flattenToString(),
+                    ignoreCase = true
+                )
+            } catch (_: Exception) { false }
+            Result(
+                true,
+                if (autoPlayReady) "YouTube पर $clean खोजकर पहला मिलता-जुलता गाना चलाने की कोशिश कर रही हूँ।"
+                else "YouTube पर $clean खोज रही हूँ। पहला गाना अपने-आप चलाने के लिए MAYA Accessibility अनुमति चालू करें।"
+            )
         } catch (_: Exception) {
             Result(false, "YouTube Search नहीं खुल पाई।")
         }
