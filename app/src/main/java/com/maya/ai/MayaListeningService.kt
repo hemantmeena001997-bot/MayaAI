@@ -974,79 +974,9 @@ class MayaListeningService : Service() {
                                 // Contact-number requests are handled once near the top of this command router.
                                 // Keep "open phone" available for the Phone app launcher.
                                 
-    command.contains("bluetooth") ||
-    command.contains("ब्लूटूथ") -> {
-    openDeviceSettings(
-        android.provider.Settings.ACTION_BLUETOOTH_SETTINGS,
-        "Bluetooth Settings"
-    )
-}
+                                // Device settings are routed centrally by handleAdvancedSettingCommand().
 
-command.contains("location") ||
-    command.contains("gps") ||
-    command.contains("लोकेशन") ||
-    command.contains("जीपीएस") -> {
-    openDeviceSettings(
-        android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS,
-        "Location Settings"
-    )
-}
-
-command.contains("display") ||
-    command.contains("डिस्प्ले") ||
-    command.contains("स्क्रीन सेटिंग") -> {
-    openDeviceSettings(
-        android.provider.Settings.ACTION_DISPLAY_SETTINGS,
-        "Display Settings"
-    )
-}
-
-command.contains("sound") ||
-    command.contains("volume") ||
-    command.contains("आवाज सेटिंग") ||
-    command.contains("साउंड") -> {
-    openDeviceSettings(
-        android.provider.Settings.ACTION_SOUND_SETTINGS,
-        "Sound Settings"
-    )
-}
-
-command.contains("battery settings") ||
-    command.contains("बैटरी सेटिंग") ||
-    command.contains("battery saver") -> {
-    openDeviceSettings(
-        android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
-        "Battery Settings"
-    )
-}
-
-command.contains("battery") ||
-    command.contains("बैटरी") -> {
-    val batteryManager =
-        getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
-
-    val level = batteryManager.getIntProperty(
-        android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY
-    )
-
-    if (level in 0..100) {
-        speakReply("आपके फोन की बैटरी $level प्रतिशत है।")
-    } else {
-        speakReply("माफ कीजिए, बैटरी प्रतिशत पता नहीं चल पाया।")
-    }
-    }
-
-command.contains("mobile network") ||
-    command.contains("sim settings") ||
-    command.contains("मोबाइल नेटवर्क") ||
-    command.contains("सिम सेटिंग") -> {
-    openDeviceSettings(
-        android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
-        "Mobile Network Settings"
-    )
-}
-
-command.contains("settings") ||
+                                command.contains("settings") ||
     command.contains("सेटिंग") -> {
     if (openMayaApp("settings")) {
         speakReply("फोन की Settings खोल रही हूँ।")
