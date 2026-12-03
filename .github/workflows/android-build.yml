@@ -1,5 +1,4 @@
-
-name: MAYA Android APK
+name: MAYA Beyond Ultimate APK
 
 on:
   workflow_dispatch:
@@ -34,32 +33,39 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      
       - name: Setup Android NDK and CMake
         uses: android-actions/setup-android@v3
         with:
           packages: 'ndk;27.2.12479018 cmake;3.22.1'
-          
 
       - name: Download Sherpa ONNX
         run: |
           mkdir -p app/libs
-          curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar -o app/libs/sherpa-onnx-2.0.3.aar
+          curl -fL --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar -o app/libs/sherpa-onnx-2.0.3.aar
+          test -s app/libs/sherpa-onnx-2.0.3.aar
 
-      - name: Download MAYA Wake Word Model
+      - name: Verify bundled MAYA wake-word model
         run: |
-          MODEL=sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01
-          mkdir -p app/src/main/assets/$MODEL
-          curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/$MODEL.tar.bz2 -o model.tar.bz2
-          tar -xjf model.tar.bz2 -C app/src/main/assets/
-          rm model.tar.bz2
+          MODEL_DIR=app/src/main/assets/gigaspeech-model
+          for file in \
+            encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx \
+            decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx \
+            joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx \
+            tokens.txt \
+            keywords.txt; do
+            test -s "$MODEL_DIR/$file" || { echo "Missing wake-word model file: $MODEL_DIR/$file"; exit 1; }
+          done
 
       - name: Build MAYA APK
-        run: gradle :app:assembleDebug --stacktrace
+        run: |
+          gradle :app:assembleDebug --stacktrace
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MAYA-Beyond-Ultimate-v3.0-debug.apk
+          test -s dist/MAYA-Beyond-Ultimate-v3.0-debug.apk
 
-      - name: Upload APK
+      - name: Upload final APK
         uses: actions/upload-artifact@v4
         with:
-          name: MAYA-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          
+          name: MAYA-Beyond-Ultimate-APK
+          path: dist/MAYA-Beyond-Ultimate-v3.0-debug.apk
+          if-no-files-found: error
