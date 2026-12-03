@@ -1,4 +1,3 @@
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -8,12 +7,30 @@ plugins {
 android {
     namespace = "com.maya.ai"
     compileSdk = 35
-ndkVersion = "27.2.12479018"
+    ndkVersion = "27.2.12479018"
+
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("MAYA_KEYSTORE_FILE") ?: "release-keystore.jks")
+            storePassword = System.getenv("MAYA_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("MAYA_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("MAYA_KEY_PASSWORD") ?: ""
+        }
+    }
 
     buildTypes {
         debug {
             isMinifyEnabled = true
             isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -37,6 +54,7 @@ ndkVersion = "27.2.12479018"
     kotlinOptions {
         jvmTarget = "17"
     }
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
@@ -54,5 +72,5 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     debugImplementation("androidx.compose.ui:ui-tooling")
-implementation(files("libs/sherpa-onnx-2.0.3.aar"))
+    implementation(files("libs/sherpa-onnx-2.0.3.aar"))
 }
