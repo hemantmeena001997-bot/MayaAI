@@ -131,6 +131,9 @@ messageState.value =
         ) { granted ->
             if (granted) {
                 messageState.value = "माइक्रोफोन अनुमति मिल गई। MAYA Voice Service शुरू कर रही है..."
+                // Start immediately while the Activity is visible. Optional
+                // Contacts/Camera prompts must never block microphone startup.
+                startMayaService()
                 requestOptionalPermissionsThenStart()
             } else {
                 // Microphone is optional for opening and using MAYA's non-voice features.
