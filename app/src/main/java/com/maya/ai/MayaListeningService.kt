@@ -806,11 +806,8 @@ class MayaListeningService : Service() {
                                     } else {
                                         val contactName = match.groupValues[1].trim()
                                         val messageText = match.groupValues[2].trim()
-                                        val rawNumber = searchContactNumber(contactName)
-                                        if (rawNumber.isNullOrBlank()) {
-                                            speakReply("यह कॉन्टैक्ट नहीं मिला। Contacts की अनुमति जाँचें।")
-                                        } else {
-                                            var digits = rawNumber.filter { it.isDigit() }
+                                        handleContactLookup(contactName) { contact ->
+                                            var digits = contact.number.filter { it.isDigit() }
                                             if (digits.length == 10) digits = "91$digits"
                                             if (digits.startsWith("0") && digits.length == 11) digits = digits.drop(1)
                                             if (digits.length < 10) {
@@ -826,7 +823,8 @@ class MayaListeningService : Service() {
                                                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                                     )
                                                     speakReply("संदेश तैयार है। भेजने से पहले WhatsApp में नाम और संदेश जाँचकर Send दबाइए।")
-                                                } catch (_: Exception) {
+                                                } catch (error: Exception) {
+                                                    Log.e("MAYA_CONTACT", "Could not prepare WhatsApp message", error)
                                                     speakReply("WhatsApp संदेश तैयार नहीं हो पाया।")
                                                 }
                                             }
@@ -899,17 +897,15 @@ class MayaListeningService : Service() {
                                         .replace(Regex("(?i)^(please\\s+)?(call|dial)\\s+"), "")
                                         .replace(Regex("(\\s+को)?\\s*(कॉल करो|कॉल लगाओ|फोन करो)$"), "")
                                         .trim()
-                                    val number = searchContactNumber(contactName)
-                                    if (number.isNullOrBlank()) {
-                                        speakReply("यह कॉन्टैक्ट नहीं मिला। Contacts की अनुमति जाँचें।")
-                                    } else {
+                                    handleContactLookup(contactName) { contact ->
                                         try {
                                             startActivity(
-                                                Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
+                                                Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", contact.number, null))
                                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             )
-                                            speakReply("$contactName का नंबर डायलर में तैयार है। कॉल करने से पहले नंबर जाँचकर Call दबाइए।")
-                                        } catch (_: Exception) {
+                                            speakReply("${contact.name} का नंबर डायलर में तैयार है। कॉल करने से पहले नंबर जाँचकर Call दबाइए।")
+                                        } catch (error: Exception) {
+                                            Log.e("MAYA_CONTACT", "Could not open dialer for contact", error)
                                             speakReply("डायलर नहीं खुल पाया।")
                                         }
                                     }
@@ -975,36 +971,8 @@ class MayaListeningService : Service() {
                                     }
                                 }
                                 
-                                command.contains("number") ||
-                                command.contains("phone") ||
-                                command.contains("नंबर") ||
-                                command.contains("मोबाइल") ||
-                                command.contains("फोन") ||
-                                command.contains("खोजो") ||
-                                command.contains("ढूंढो") -> {
-
-                                    val contactName = command
-                                        .replace(
-                                            Regex("(?i)find|search|look up|number|phone number|mobile number|contact|contacts|in my contacts|in contacts|please|tell me|what is|show me|phone"),
-                                            ""
-                                        )
-                                        .replace(
-                                            Regex("नंबर|मोबाइल|फोन|कॉन्टैक्ट|कॉन्टेक्ट|खोजो|खोज|ढूंढो|मुझे|बताओ|मेरे|में|का|की|के|को|है|बता"),
-                                            ""
-                                        )
-                                        .replace(Regex("(?i)'s|\\bka\\b|\\bki\\b|\\bke\\b"), "")
-                                        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-                                        .trim()
-                                        .replace(Regex("\\s+"), " ")
-
-                                    val number = searchContactNumber(contactName)
-
-                                    if (number != null) {
-                                        speakReply("$contactName का नंबर है $number")
-                                    } else {
-                                        speakReply("यह कॉन्टैक्ट नहीं मिला।")
-                                    }
-                                }
+                                // Contact-number requests are handled once near the top of this command router.
+                                // Keep "open phone" available for the Phone app launcher.
                                 
     command.contains("bluetooth") ||
     command.contains("ब्लूटूथ") -> {
@@ -1777,13 +1745,25 @@ private fun launchInstalledAppFromVoice(command: String): String? {
 private fun searchContactLookup(name: String): MayaContactEngine.LookupResult =
     MayaContactEngine.find(this, name)
 
-private fun searchContactNumber(name: String): String? =
-    when (val result = searchContactLookup(name)) {
-        is MayaContactEngine.LookupResult.Unique -> result.contact.number
-        is MayaContactEngine.LookupResult.Multiple,
-        MayaContactEngine.LookupResult.NotFound,
-        MayaContactEngine.LookupResult.PermissionRequired -> null
+private fun handleContactLookup(
+    spokenName: String,
+    onUnique: (MayaContactEngine.ContactMatch) -> Unit
+) {
+    when (val result = searchContactLookup(spokenName)) {
+        is MayaContactEngine.LookupResult.Unique -> onUnique(result.contact)
+        is MayaContactEngine.LookupResult.Multiple -> {
+            val names = result.contacts.map { it.name }.distinct().take(3).joinToString(", ")
+            Log.i("MAYA_CONTACT", "Ambiguous contact query='$spokenName', matches=$names")
+            speakReply("इस नाम से एक से अधिक संपर्क मिले हैं। कृपया पूरा नाम बोलें।")
+        }
+        MayaContactEngine.LookupResult.PermissionRequired ->
+            speakReply("Contacts की अनुमति नहीं मिली है। कृपया MAYA को Contacts की अनुमति दें।")
+        MayaContactEngine.LookupResult.NotFound -> {
+            Log.i("MAYA_CONTACT", "No contact match for query='$spokenName'")
+            speakReply("यह कॉन्टैक्ट नहीं मिला। नाम दोबारा बोलिए।")
+        }
     }
+}
 
 private fun askMaya(question: String) {
 
