@@ -120,19 +120,6 @@ messageState.value =
 
         override fun onCreate(savedInstanceState: Bundle?) {
                 super.onCreate(savedInstanceState)
-                checkCameraPermission()
-                if (
-    ContextCompat.checkSelfPermission(
-        this,
-        Manifest.permission.READ_CONTACTS
-    ) != PackageManager.PERMISSION_GRANTED
-) {
-    requestPermissions(
-        arrayOf(Manifest.permission.READ_CONTACTS),
-        2001
-    )
-                }
-
     val savedReply = MayaSecureStorage.getLastReply(this)
 
     if (!savedReply.isNullOrBlank()) {
@@ -162,7 +149,6 @@ onDeviceInfo = {
         )
     }
 
-    checkMicrophonePermission()
     }
 
     override fun onDestroy() {
