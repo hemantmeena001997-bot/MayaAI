@@ -542,14 +542,17 @@ class MayaListeningService : Service() {
             .replace(Regex("(?i)'s|\\bka\\b|\\bki\\b|\\bke\\b"), "")
             .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
             .trim()
-            .replace(Regex("\\s+"), " ")
+            .replace(Regex("\s+"), " ")
 
-        val number = searchContactNumber(contactName)
-
-        if (number != null) {
-            speakReply("$contactName का नंबर है $number")
-        } else {
-            speakReply("यह कॉन्टैक्ट नहीं मिला।")
+        when (val lookup = searchContactLookup(contactName)) {
+            is MayaContactEngine.LookupResult.Unique ->
+                speakReply("${lookup.contact.name} का नंबर है ${lookup.contact.number}")
+            is MayaContactEngine.LookupResult.Multiple ->
+                speakReply("इस नाम से एक से अधिक नंबर मिले हैं। कृपया पूरा नाम बोलें।")
+            MayaContactEngine.LookupResult.PermissionRequired ->
+                speakReply("Contacts की अनुमति नहीं मिली है।")
+            MayaContactEngine.LookupResult.NotFound ->
+                speakReply("यह कॉन्टैक्ट नहीं मिला।")
         }
     }
 
@@ -651,7 +654,7 @@ class MayaListeningService : Service() {
                                             Regex("यूट्यूब|पर|में|खोजो|खोज|ढूंढो|चलाओ|बजाओ|गाना|गाने|म्यूजिक|सॉन्ग|वीडियो|प्ले|करो|कृपया|का|की|के"),
                                             " "
                                         )
-                                        .replace(Regex("\\s+"), " ")
+                                        .replace(Regex("\s+"), " ")
                                         .trim()
 
                                     val result = MayaMediaEngine.searchYouTube(
@@ -753,10 +756,10 @@ class MayaListeningService : Service() {
                                 (command.contains("whatsapp") || command.contains("व्हाट्सएप") || command.contains("व्हाट्स ऐप")) &&
                                     (command.contains("message") || command.contains("msg") || command.contains("text") || command.contains("मैसेज")) -> {
                                     val englishMatch = Regex(
-                                        """(?i)(?:whatsapp|व्हाट्सएप|व्हाट्स ऐप)\\s+(?:message|msg|text|मैसेज)\\s+(?:to\\s+)?(.+?)\\s+(?:saying|that says|लिखो|बोलो)\\s+(.+)"""
+                                        """(?i)(?:whatsapp|व्हाट्सएप|व्हाट्स ऐप)\s+(?:message|msg|text|मैसेज)\s+(?:to\s+)?(.+?)\s+(?:saying|that says|लिखो|बोलो)\s+(.+)"""
                                     ).find(words)
                                     val hindiMatch = Regex(
-                                        """(?i)(?:whatsapp|व्हाट्सएप|व्हाट्स ऐप)\\s+(.+?)\\s+को\\s+(?:message|मैसेज)\\s+(?:भेजो|भेजना है|भेज दो)\\s+(.+)"""
+                                        """(?i)(?:whatsapp|व्हाट्सएप|व्हाट्स ऐप)\s+(.+?)\s+को\s+(?:message|मैसेज)\s+(?:भेजो|भेजना है|भेज दो)\s+(.+)"""
                                     ).find(words)
                                     val match = englishMatch ?: hindiMatch
                                     if (match == null) {
@@ -854,8 +857,8 @@ class MayaListeningService : Service() {
                                     command.startsWith("कॉल करो ") || command.startsWith("कॉल लगाओ ") ||
                                     command.contains(" को कॉल करो") || command.contains(" को फोन करो")) -> {
                                     val contactName = command
-                                        .replace(Regex("(?i)^(please\\s+)?(call|dial)\\s+"), "")
-                                        .replace(Regex("(\\s+को)?\\s*(कॉल करो|कॉल लगाओ|फोन करो)$"), "")
+                                        .replace(Regex("(?i)^(please\s+)?(call|dial)\s+"), "")
+                                        .replace(Regex("(\s+को)?\s*(कॉल करो|कॉल लगाओ|फोन करो)$"), "")
                                         .trim()
                                     val number = searchContactNumber(contactName)
                                     if (number.isNullOrBlank()) {
@@ -953,7 +956,7 @@ class MayaListeningService : Service() {
                                         .replace(Regex("(?i)'s|\\bka\\b|\\bki\\b|\\bke\\b"), "")
                                         .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
                                         .trim()
-                                        .replace(Regex("\\s+"), " ")
+                                        .replace(Regex("\s+"), " ")
 
                                     val number = searchContactNumber(contactName)
 
@@ -1005,7 +1008,7 @@ command.contains("battery settings") ||
     command.contains("बैटरी सेटिंग") ||
     command.contains("battery saver") -> {
     openDeviceSettings(
-        android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
+        android.provider.Settings.ACTION_BATTERY_SETTINGS,
         "Battery Settings"
     )
 }
@@ -1423,7 +1426,7 @@ c.contains("परेशान न करें") -> {
         c.contains("बैटरी सेटिंग") ||
         c.contains("बैटरी सेवर") -> {
             open(
-                android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
+                android.provider.Settings.ACTION_BATTERY_SETTINGS,
                 "Battery Settings"
             )
         }
@@ -1644,7 +1647,7 @@ private fun launchInstalledAppFromVoice(command: String): String? {
         .replace(Regex("(?i)\\b(open|launch|start|run|please|app|application)\\b"), " ")
         .replace(Regex("खोल दो|खोलो|ओपन करो|ओपन|ऐप खोलो|ऐप|चालू करो|खोलना है"), " ")
         .replace(Regex("\\b(kholo|khol do|chalao)\\b"), " ")
-        .replace(Regex("\\s+"), " ")
+        .replace(Regex("\s+"), " ")
         .trim()
 
     val aliases = mapOf(
@@ -1717,49 +1720,16 @@ private fun launchInstalledAppFromVoice(command: String): String? {
     }
 }
 
-private fun searchContactNumber(name: String): String? {
+private fun searchContactLookup(name: String): MayaContactEngine.LookupResult =
+    MayaContactEngine.find(this, name)
 
-    if (
-        checkSelfPermission(android.Manifest.permission.READ_CONTACTS) !=
-        android.content.pm.PackageManager.PERMISSION_GRANTED
-    ) {
-        return null
+private fun searchContactNumber(name: String): String? =
+    when (val result = searchContactLookup(name)) {
+        is MayaContactEngine.LookupResult.Unique -> result.contact.number
+        is MayaContactEngine.LookupResult.Multiple,
+        MayaContactEngine.LookupResult.NotFound,
+        MayaContactEngine.LookupResult.PermissionRequired -> null
     }
-
-    val searchName = name.trim()
-
-    if (searchName.isEmpty()) return null
-
-    return try {
-
-        val cursor = contentResolver.query(
-            android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(
-                android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
-            ),
-            "${android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
-            arrayOf("%$searchName%"),
-            null
-        )
-
-        cursor?.use {
-            if (it.moveToFirst()) {
-                it.getString(
-                    it.getColumnIndexOrThrow(
-                        android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
-                    )
-                )
-            } else {
-                null
-            }
-        }
-
-    } catch (e: Exception) {
-        android.util.Log.e("MAYA_CONTACT", "Contact search failed", e)
-        null
-    }
-}
 
 private fun askMaya(question: String) {
 
@@ -1828,8 +1798,8 @@ private fun askMaya(question: String) {
 
                 val cleanReply = reply
                     .replace(Regex("[*_#`~]"), "")
-                    .replace(Regex("(?m)^\\s*[-•]\\s*"), "")
-                    .replace(Regex("\\s+"), " ")
+                    .replace(Regex("(?m)^\s*[-•]\s*"), "")
+                    .replace(Regex("\s+"), " ")
                     .trim()
 
                 mainHandler.post {

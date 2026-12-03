@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
+import java.util.Locale
 
 object MayaContactEngine {
 
@@ -19,6 +20,10 @@ object MayaContactEngine {
         data object PermissionRequired : LookupResult()
     }
 
+    private fun normalize(value: String): String =
+        value.lowercase(Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}]"), "")
+
     fun find(context: Context, spokenName: String): LookupResult {
         if (ContextCompat.checkSelfPermission(
                 context, Manifest.permission.READ_CONTACTS
@@ -26,21 +31,22 @@ object MayaContactEngine {
         ) return LookupResult.PermissionRequired
 
         val query = spokenName.trim()
-        if (query.isBlank()) return LookupResult.NotFound
+        val normalizedQuery = normalize(query)
+        if (normalizedQuery.isBlank()) return LookupResult.NotFound
 
-        val found = linkedMapOf<String, ContactMatch>()
         val projection = arrayOf(
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
             ContactsContract.CommonDataKinds.Phone.NUMBER
         )
-        val selection =
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
-        val args = arrayOf("%$query%")
+        val exact = linkedMapOf<String, ContactMatch>()
+        val partial = linkedMapOf<String, ContactMatch>()
 
         try {
             context.contentResolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                projection, selection, args,
+                projection,
+                null,
+                null,
                 "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC"
             )?.use { cursor ->
                 val nameCol = cursor.getColumnIndexOrThrow(
@@ -52,11 +58,17 @@ object MayaContactEngine {
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(nameCol)?.trim().orEmpty()
                     val number = cursor.getString(numberCol)?.trim().orEmpty()
-                    if (name.isNotBlank() && number.isNotBlank()) {
-                        found["${name.lowercase()}|$number"] =
-                            ContactMatch(name, number)
+                    if (name.isBlank() || number.isBlank()) continue
+                    val key = "${name.lowercase(Locale.ROOT)}|${number.filter { it.isDigit() }}"
+                    val match = ContactMatch(name, number)
+                    val normalizedName = normalize(name)
+                    if (normalizedName == normalizedQuery) {
+                        exact[key] = match
+                    } else if (normalizedName.contains(normalizedQuery) ||
+                        normalizedQuery.contains(normalizedName)
+                    ) {
+                        partial[key] = match
                     }
-                    if (found.size >= 8) break
                 }
             }
         } catch (_: SecurityException) {
@@ -65,7 +77,9 @@ object MayaContactEngine {
             return LookupResult.NotFound
         }
 
-        val matches = found.values.toList()
+        // Prefer exact full-name matches; never silently select the first
+        // result when a contact has multiple numbers or names collide.
+        val matches = (if (exact.isNotEmpty()) exact else partial).values.toList()
         return when (matches.size) {
             0 -> LookupResult.NotFound
             1 -> LookupResult.Unique(matches.first())
@@ -73,11 +87,6 @@ object MayaContactEngine {
         }
     }
 
-    /**
-     * Safe default: opens the dialer with the selected number.
-     * Direct calling should be added only with explicit user permission and
-     * a unique, confirmed contact match.
-     */
     fun openDialer(context: Context, contact: ContactMatch) {
         context.startActivity(
             Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", contact.number, null))
