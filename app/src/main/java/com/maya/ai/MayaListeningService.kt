@@ -582,7 +582,21 @@ class MayaListeningService : Service() {
                                     speakReply(result.message)
                                 }
                                 
+                                command.contains("stop music") ||
+                                command.contains("stop the music") ||
+                                command.contains("म्यूजिक बंद") ||
+                                command.contains("म्यूज़िक बंद") ||
+                                command.contains("गाना बंद") ||
+                                command.contains("संगीत बंद") -> {
+                                    val result = MayaMediaEngine.control(
+                                        this@MayaListeningService,
+                                        MayaMediaEngine.Action.STOP
+                                    )
+                                    speakReply(result.message)
+                                }
+
                                 command.contains("pause") ||
+                                command.contains("pause music") ||
                                 command.contains("रोक") ||
                                 command.contains("पॉज़") ||
                                 command.contains("रोक दो") ||
@@ -595,7 +609,6 @@ class MayaListeningService : Service() {
                                     speakReply(result.message)
                                 }
 
-                                
                                 command.contains("resume") ||
                                 command.contains("continue") ||
                                 command.contains("play") ||
@@ -636,17 +649,6 @@ class MayaListeningService : Service() {
                                     val result = MayaMediaEngine.control(
                                         this@MayaListeningService,
                                         MayaMediaEngine.Action.PREVIOUS
-                                    )
-                                    speakReply(result.message)
-                                }
-
-                                command.contains("stop music") ||
-                                command.contains("stop the music") ||
-                                command.contains("म्यूजिक बंद") ||
-                                command.contains("गाना बंद") -> {
-                                    val result = MayaMediaEngine.control(
-                                        this@MayaListeningService,
-                                        MayaMediaEngine.Action.STOP
                                     )
                                     speakReply(result.message)
                                 }
