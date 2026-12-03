@@ -70,7 +70,6 @@
             android:name=".MayaListeningService"
             android:enabled="true"
             android:exported="false"
-            android:process=":maya_voice"
             android:foregroundServiceType="microphone" />
 
         <receiver
