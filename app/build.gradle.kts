@@ -10,6 +10,17 @@ android {
     compileSdk = 35
 ndkVersion = "27.2.12479018"
 
+    buildTypes {
+        debug {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
     defaultConfig {
         applicationId = "com.maya.ai"
         minSdk = 26
