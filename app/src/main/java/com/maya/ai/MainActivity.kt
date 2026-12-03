@@ -55,6 +55,8 @@ class MainActivity : ComponentActivity() {
 
     private var receiverRegistered = false
     private var voiceStartupRequested = false
+    private var contactsPermissionAsked = false
+    private var cameraPermissionAsked = false
     private var offlineModelPath: String = ""
 
 private val modelPicker =
@@ -113,14 +115,24 @@ messageState.value =
             continueToMicrophonePermission()
         }
 
+    private val contactsPermissionLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (!granted) {
+                Log.w("MAYA_PERMISSION", "Contacts permission denied; contact commands will remain unavailable")
+            }
+            requestCameraPermissionOrStart()
+        }
+
     private val permissionLauncher =
         registerForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { granted ->
             if (granted) {
-                startMayaService()
+                requestOptionalPermissionsThenStart()
             } else {
-                messageState.value = "माइक्रोफोन की अनुमति जरूरी है।"
+                messageState.value = "माइक्रोफोन की अनुमति जरूरी है। MAYA सुन नहीं सकती।"
             }
         }
 
@@ -131,9 +143,9 @@ messageState.value =
             if (granted) {
                 messageState.value = "Camera Permission मिल गई।"
             } else {
-                messageState.value =
-                    "Flashlight के लिए Camera Permission जरूरी है।"
+                Log.w("MAYA_PERMISSION", "Camera permission denied; flashlight commands will be unavailable")
             }
+            startMayaService()
         }
 
         override fun onCreate(savedInstanceState: Bundle?) {
@@ -282,12 +294,38 @@ onDeviceInfo = {
         Log.i("MAYA_STARTUP", "continueToMicrophonePermission; granted=$granted")
 
         if (granted) {
-            messageState.value = "माइक्रोफोन अनुमति मिल गई। MAYA Voice Service शुरू हो रही है..."
-            startMayaService()
+            messageState.value = "माइक्रोफोन अनुमति मिल गई। MAYA की बाकी जरूरी permissions जाँच रही हूँ..."
+            requestOptionalPermissionsThenStart()
         } else {
             messageState.value = "माइक्रोफोन अनुमति माँगी जा रही है..."
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
+    }
+
+    private fun requestOptionalPermissionsThenStart() {
+        if (
+            !contactsPermissionAsked &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            contactsPermissionAsked = true
+            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+            return
+        }
+        requestCameraPermissionOrStart()
+    }
+
+    private fun requestCameraPermissionOrStart() {
+        if (
+            !cameraPermissionAsked &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            cameraPermissionAsked = true
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            return
+        }
+        startMayaService()
     }
 
     private fun startMayaService() {
