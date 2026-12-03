@@ -1170,15 +1170,30 @@ command.contains("होम स्क्रीन") -> {
     }
 
     private fun openDeviceSettings(action: String, name: String) {
-    try {
-        val intent = Intent(action)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(intent)
-        speakReply("$name खोल रही हूँ।")
-    } catch (e: Exception) {
+        // Some OEM builds do not expose the dedicated Battery Saver screen.
+        // Try the standard power-usage page and finally Android Settings.
+        val actions = if (action == android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS) {
+            listOf(
+                android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
+                android.provider.Settings.ACTION_POWER_USAGE_SUMMARY,
+                android.provider.Settings.ACTION_SETTINGS
+            )
+        } else {
+            listOf(action)
+        }
+
+        for (candidate in actions) {
+            try {
+                val intent = Intent(candidate).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                speakReply("$name खोल रही हूँ।")
+                return
+            } catch (error: Exception) {
+                Log.w("MAYA_SETTINGS", "$name action unavailable: $candidate", error)
+            }
+        }
         speakReply("$name नहीं खोल पाई।")
     }
-}
 
 private fun handleAdvancedSettingCommand(command: String): Boolean {
 
