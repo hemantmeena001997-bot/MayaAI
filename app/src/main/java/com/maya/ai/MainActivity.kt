@@ -138,16 +138,18 @@ messageState.value =
 
         override fun onCreate(savedInstanceState: Bundle?) {
                 super.onCreate(savedInstanceState)
-    val savedReply = MayaSecureStorage.getLastReply(this)
-
-    if (!savedReply.isNullOrBlank()) {
-        messageState.value = savedReply
-    }
-
+    // Do not restore an old reply into the startup/permission status area.
+    // A stale "Microphone permission is required" message can hide the live state.
+    messageState.value = "MAYA तैयार है। माइक्रोफोन की स्थिति जाँची जा रही है..."
+    
     setContent {
         MayaScreen(
             message = messageState.value,
-            onTalk = { checkMicrophonePermission() },
+            onTalk = {
+                messageState.value = "TALK दबाया गया — MAYA microphone permission जाँच रही है..."
+                Log.i("MAYA_STARTUP", "Talk button pressed")
+                checkMicrophonePermission()
+            },
             onSelectModel = {
                 modelPicker.launch(arrayOf("*/*"))
             },
@@ -235,6 +237,18 @@ onDeviceInfo = {
     }
     }
         private fun checkMicrophonePermission() {
+        val microphoneGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        Log.i("MAYA_STARTUP", "Talk pressed; RECORD_AUDIO granted=$microphoneGranted")
+
+        messageState.value = if (microphoneGranted) {
+            "माइक्रोफोन अनुमति मिल गई। MAYA Voice Service शुरू कर रही है..."
+        } else {
+            "माइक्रोफोन अनुमति नहीं मिली। Android permission माँगी जा रही है..."
+        }
+
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
@@ -251,14 +265,17 @@ onDeviceInfo = {
     }
 
     private fun continueToMicrophonePermission() {
-        if (
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
-        ) {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        Log.i("MAYA_STARTUP", "continueToMicrophonePermission; granted=$granted")
+
+        if (granted) {
+            messageState.value = "माइक्रोफोन अनुमति मिल गई। MAYA Voice Service शुरू हो रही है..."
             startMayaService()
         } else {
+            messageState.value = "माइक्रोफोन अनुमति माँगी जा रही है..."
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
