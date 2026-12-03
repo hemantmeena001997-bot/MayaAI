@@ -1,6 +1,8 @@
 package com.maya.ai
 
 import android.media.AudioAttributes
+import android.media.MediaPlayer
+import java.io.File
 import android.net.Uri
 import android.util.Log
 import android.Manifest
@@ -62,6 +64,8 @@ class MayaListeningService : Service() {
     private var audioThread: Thread? = null
     private var recognizer: SpeechRecognizer? = null
     private var speaker: TextToSpeech? = null
+    private var speechPlayer: MediaPlayer? = null
+    private var speechFile: File? = null
     private var ttsReady = false
     private var pendingSpeech: String? = null
 
@@ -143,26 +147,16 @@ class MayaListeningService : Service() {
                         override fun onDone(utteranceId: String?) {
                             mainHandler.post {
                                 if (!serviceStopping) {
-                                    if (conversationMode) {
-                                        resetConversationTimeout()
-                                        startCommandListening()
-                                    } else {
-                                        startWakeWordListening()
-                                    }
+                                    playSynthesizedReply()
                                 }
                             }
                         }
 
                         override fun onError(utteranceId: String?) {
                             mainHandler.post {
-                                if (!serviceStopping) {
-                                    if (conversationMode) {
-                                        resetConversationTimeout()
-                                        startCommandListening()
-                                    } else {
-                                        startWakeWordListening()
-                                    }
-                                }
+                                speechFile?.delete()
+                                speechFile = null
+                                finishSpeechPlayback()
                             }
                         }
                     }
@@ -1789,12 +1783,79 @@ private fun askMaya(question: String) {
         speaker?.setPitch(1.05f)
         speaker?.setSpeechRate(0.93f)
 
-        speaker?.speak(
+        // Synthesize first, then play without requesting Android audio focus.
+        // This lets YouTube/media playback continue underneath MAYA's reply.
+        speechPlayer?.release()
+        speechPlayer = null
+        speechFile?.delete()
+        val output = File(cacheDir, "maya_reply_${System.currentTimeMillis()}.wav")
+        speechFile = output
+
+        val result = speaker?.synthesizeToFile(
             text,
-            TextToSpeech.QUEUE_FLUSH,
-            null,
+            android.os.Bundle(),
+            output,
             "maya_reply"
         )
+
+        if (result != TextToSpeech.SUCCESS) {
+            speechFile?.delete()
+            speechFile = null
+            finishSpeechPlayback()
+        }
+    }
+
+    private fun playSynthesizedReply() {
+        val output = speechFile ?: run {
+            finishSpeechPlayback()
+            return
+        }
+
+        try {
+            val player = MediaPlayer()
+            speechPlayer = player
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            player.setDataSource(output.absolutePath)
+            player.setOnCompletionListener {
+                it.release()
+                if (speechPlayer === it) speechPlayer = null
+                output.delete()
+                if (speechFile == output) speechFile = null
+                finishSpeechPlayback()
+            }
+            player.setOnErrorListener { mp, _, _ ->
+                mp.release()
+                if (speechPlayer === mp) speechPlayer = null
+                output.delete()
+                if (speechFile == output) speechFile = null
+                finishSpeechPlayback()
+                true
+            }
+            player.setOnPreparedListener { it.start() }
+            player.prepareAsync()
+        } catch (_: Exception) {
+            speechPlayer?.release()
+            speechPlayer = null
+            output.delete()
+            if (speechFile == output) speechFile = null
+            finishSpeechPlayback()
+        }
+    }
+
+    private fun finishSpeechPlayback() {
+        if (!serviceStopping) {
+            if (conversationMode) {
+                resetConversationTimeout()
+                startCommandListening()
+            } else {
+                startWakeWordListening()
+            }
+        }
     }
 
     private fun makeNotification(message: String): Notification {
@@ -1856,6 +1917,15 @@ private fun askMaya(question: String) {
             speaker?.shutdown()
         } catch (_: Exception) {
         }
+
+        try {
+            speechPlayer?.stop()
+        } catch (_: Exception) {
+        }
+        speechPlayer?.release()
+        speechPlayer = null
+        speechFile?.delete()
+        speechFile = null
 
         networkExecutor.shutdownNow()
 
