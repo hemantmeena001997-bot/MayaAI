@@ -68,6 +68,8 @@ class MayaListeningService : Service() {
     private var speechFile: File? = null
     private var resumeMediaPackage: String? = null
     private var ttsReady = false
+    @Volatile
+    private var speakerInitializationStarted = false
     private var pendingSpeech: String? = null
 
     private val conversationTimeout = 30_000L
@@ -95,7 +97,6 @@ class MayaListeningService : Service() {
         super.onCreate()
         serviceStopping = false
         createNotificationChannel()
-        initializeSpeaker()
     }
 
     override fun onStartCommand(
@@ -137,6 +138,12 @@ class MayaListeningService : Service() {
             publishToApp("MAYA Voice Service शुरू नहीं हो सकी: ${error.javaClass.simpleName}")
             stopSelf(startId)
             return START_NOT_STICKY
+        }
+
+        publishToApp("MAYA Voice Service foreground में चालू है।")
+        if (!speakerInitializationStarted) {
+            speakerInitializationStarted = true
+            initializeSpeaker()
         }
 
         if (!wakeListening && audioThread?.isAlive != true) {
@@ -234,7 +241,7 @@ class MayaListeningService : Service() {
         }
 
         wakeListening = true
-        updateNotification("MAYA माइक्रोफोन तैयार कर रही है...")
+        updateNotification("MAYA Wake Word मॉडल लोड कर रही है...")
 
         audioThread = Thread {
 
@@ -242,9 +249,9 @@ class MayaListeningService : Service() {
             var recorder: AudioRecord? = null
             var localSpotter: KeywordSpotter? = null
 
-            Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-
             try {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+                updateNotification("Wake Word मॉडल की configuration तैयार हो रही है...")
                 val modelConfig = getKwsModelConfig(1)
                     ?: throw Exception("KWS मॉडल नहीं मिला")
 
@@ -256,6 +263,7 @@ class MayaListeningService : Service() {
                     keywordsThreshold = 0.15f
                 )
 
+                updateNotification("MAYA Voice Model लोड हो गया। Microphone शुरू कर रही है...")
                 val spotter = KeywordSpotter(
                     assetManager = assets,
                     config = config
@@ -265,6 +273,7 @@ class MayaListeningService : Service() {
                 val stream = spotter.createStream()
 
                 try {
+                    updateNotification("Microphone AudioRecord तैयार हो रहा है...")
                     val minBuffer = AudioRecord.getMinBufferSize(
                         16000,
                         AudioFormat.CHANNEL_IN_MONO,
@@ -336,10 +345,17 @@ class MayaListeningService : Service() {
                 }
 
             } catch (e: Exception) {
+                Log.e("MAYA_VOICE", "Wake-word initialization failed", e)
                 if (!serviceStopping) {
                     updateNotification(
-                        "Voice समस्या: ${e.message ?: "अज्ञात त्रुटि"}"
+                        "Voice समस्या: ${e.message ?: e.javaClass.simpleName}"
                     )
+                }
+            } catch (e: LinkageError) {
+                Log.e("MAYA_VOICE", "Sherpa native library/model failed", e)
+                if (!serviceStopping) {
+                    updateNotification("Voice Engine शुरू नहीं हुआ: ${e.javaClass.simpleName}")
+                    publishToApp("Voice Engine शुरू नहीं हुआ। ऐप को बंद करके दोबारा खोलें।")
                 }
             } finally {
                 wakeListening = false
@@ -360,7 +376,11 @@ class MayaListeningService : Service() {
                     audioRecord = null
                 }
 
-                localSpotter?.release()
+                try {
+                    localSpotter?.release()
+                } catch (releaseError: Exception) {
+                    Log.w("MAYA_VOICE", "KeywordSpotter release failed", releaseError)
+                }
             }
 
             if (detected && !serviceStopping) {
