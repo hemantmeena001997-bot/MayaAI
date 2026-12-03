@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.util.Log
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,9 +31,17 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
-        companion object {
-        init {
+    companion object {
+        // A native engine load failure must not prevent the main Android app from opening.
+        private val nativeEngineAvailable: Boolean = try {
             System.loadLibrary("maya_native")
+            true
+        } catch (error: LinkageError) {
+            Log.e("MAYA_NATIVE", "Offline native engine could not be loaded", error)
+            false
+        } catch (error: SecurityException) {
+            Log.e("MAYA_NATIVE", "Native engine load was blocked", error)
+            false
         }
     }
 
@@ -225,6 +234,11 @@ onDeviceInfo = {
         }
     }
     private fun askOfflineMaya(question: String) {
+    if (!nativeEngineAvailable) {
+        messageState.value = "MAYA Offline Engine इस फोन पर शुरू नहीं हो पाया। Online MAYA और बाकी सुविधाएँ उपलब्ध रहेंगी।"
+        return
+    }
+
     if (offlineModelPath.isBlank()) {
         messageState.value = "पहले Offline Model चुनिए।"
         return
@@ -237,6 +251,8 @@ onDeviceInfo = {
             generateOffline(offlineModelPath, question)
         } catch (e: Exception) {
             "Offline AI Error: ${e.message}"
+        } catch (e: LinkageError) {
+            "Offline AI Native Error: ${e.message}"
         }
 
         runOnUiThread {
