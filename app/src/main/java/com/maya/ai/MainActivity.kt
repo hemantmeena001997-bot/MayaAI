@@ -264,6 +264,10 @@ onDeviceInfo = {
     }
 
     private fun startMayaService() {
+        if (isFinishing || isDestroyed) return
+
+        messageState.value = "MAYA Voice Service शुरू करने का अनुरोध भेज रही हूँ..."
+
         try {
             val serviceIntent = Intent(
                 this,
@@ -275,11 +279,11 @@ onDeviceInfo = {
                 serviceIntent
             )
 
-            messageState.value = "MAYA Voice Service चालू है।"
-
+            Log.i("MAYA_STARTUP", "Foreground service start request submitted")
         } catch (e: Exception) {
+            Log.e("MAYA_STARTUP", "Foreground service start request failed", e)
             messageState.value =
-                "MAYA शुरू नहीं हो पाई: ${e.message}"
+                "MAYA Voice Service शुरू नहीं हुई: ${e.javaClass.simpleName} - ${e.message ?: "कारण उपलब्ध नहीं"}"
         }
     }
     private fun askOfflineMaya(question: String) {
