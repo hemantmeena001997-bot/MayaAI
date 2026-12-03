@@ -107,6 +107,41 @@ object MayaMediaEngine {
     }
 
     /**
+     * Pauses the currently playing media session for MAYA's spoken reply.
+     * Returns the package name only when playback was actually active.
+     */
+    fun pauseForAssistantSpeech(context: Context): String? {
+        val controller = controllers(context)?.firstOrNull {
+            val state = it.playbackState?.state
+            state == PlaybackState.STATE_PLAYING ||
+                state == PlaybackState.STATE_BUFFERING
+        } ?: return null
+        return try {
+            controller.transportControls.pause()
+            controller.packageName
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Resume only the same media app that was playing before MAYA spoke. */
+    fun resumeAfterAssistantSpeech(context: Context, packageName: String) {
+        try {
+            val controller = controllers(context)
+                ?.firstOrNull { it.packageName == packageName }
+                ?: return
+            val state = controller.playbackState?.state
+            if (state == PlaybackState.STATE_PAUSED ||
+                state == PlaybackState.STATE_NONE
+            ) {
+                controller.transportControls.play()
+            }
+        } catch (_: Exception) {
+            // The media app may have closed or its session may have expired.
+        }
+    }
+
+    /**
      * Opens YouTube search results. Actual playback depends on YouTube/app state
      * and Android's supported intents; MAYA does not promise autoplay.
      */
