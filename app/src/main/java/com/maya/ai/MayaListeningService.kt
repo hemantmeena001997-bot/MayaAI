@@ -66,6 +66,7 @@ class MayaListeningService : Service() {
     private var speaker: TextToSpeech? = null
     private var speechPlayer: MediaPlayer? = null
     private var speechFile: File? = null
+    private var resumeMediaPackage: String? = null
     private var ttsReady = false
     private var pendingSpeech: String? = null
 
@@ -1778,6 +1779,12 @@ private fun askMaya(question: String) {
             return
         }
 
+        // Pause the currently playing media only while MAYA speaks.
+        // Remember the exact player so we resume only the same session afterwards.
+        if (resumeMediaPackage == null) {
+            resumeMediaPackage = MayaMediaEngine.pauseForAssistantSpeech(this)
+        }
+
         updateNotification("MAYA जवाब दे रही है...")
 
         speaker?.setPitch(1.05f)
@@ -1848,7 +1855,12 @@ private fun askMaya(question: String) {
     }
 
     private fun finishSpeechPlayback() {
+        val packageToResume = resumeMediaPackage
+        resumeMediaPackage = null
         if (!serviceStopping) {
+            if (packageToResume != null) {
+                MayaMediaEngine.resumeAfterAssistantSpeech(this, packageToResume)
+            }
             if (conversationMode) {
                 resetConversationTimeout()
                 startCommandListening()
