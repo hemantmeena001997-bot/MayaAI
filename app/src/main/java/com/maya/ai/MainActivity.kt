@@ -133,10 +133,7 @@ messageState.value =
     )
                 }
 
-    val savedReply = getSharedPreferences(
-        "maya_data",
-        MODE_PRIVATE
-    ).getString("last_reply", null)
+    val savedReply = MayaSecureStorage.getLastReply(this)
 
     if (!savedReply.isNullOrBlank()) {
         messageState.value = savedReply
