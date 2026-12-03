@@ -116,6 +116,15 @@ class MayaListeningService : Service() {
             return START_NOT_STICKY
         }
 
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        val activeChannel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            notificationManager.getNotificationChannel(CHANNEL_ID)
+        } else null
+        Log.i(
+            "MAYA_VOICE",
+            "Notification diagnostics: appEnabled=${notificationManager.areNotificationsEnabled()}, channelImportance=${activeChannel?.importance ?: -1}"
+        )
+
         try {
             val notification = makeNotification("MAYA Voice Service शुरू हो रही है...")
 
@@ -135,7 +144,7 @@ class MayaListeningService : Service() {
             return START_NOT_STICKY
         } catch (error: RuntimeException) {
             Log.e("MAYA_VOICE", "Foreground service could not start", error)
-            publishToApp("MAYA Voice Service शुरू नहीं हो सकी: ${error.javaClass.simpleName}")
+            publishToApp("MAYA Voice Service शुरू नहीं हो सकी: ${error.javaClass.simpleName} — ${error.message ?: "कारण उपलब्ध नहीं"}")
             stopSelf(startId)
             return START_NOT_STICKY
         }
