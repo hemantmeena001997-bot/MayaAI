@@ -73,19 +73,41 @@ jobs:
             joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx \
             tokens.txt \
             keywords.txt; do
-            test -s "$MODEL_DIR/$file" || { echo "Missing wake-word model file: $MODEL_DIR/$file"; exit 1; }
+            test -s "$MODEL_DIR/$file" || { echo "Missing wake-word model file: $file"; exit 1; }
           done
 
-      - name: Build MAYA APK
+      - name: Build and verify signed MAYA Release APK
+        env:
+          MAYA_KEYSTORE_BASE64: ${{ secrets.MAYA_KEYSTORE_BASE64 }}
+          MAYA_KEYSTORE_PASSWORD: ${{ secrets.MAYA_KEYSTORE_PASSWORD }}
+          MAYA_KEY_ALIAS: ${{ secrets.MAYA_KEY_ALIAS }}
+          MAYA_KEY_PASSWORD: ${{ secrets.MAYA_KEY_PASSWORD }}
         run: |
-          gradle :app:assembleDebug --stacktrace
-          mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/MAYA-Beyond-Ultimate-v3.0-debug.apk
-          test -s dist/MAYA-Beyond-Ultimate-v3.0-debug.apk
+          set -euo pipefail
+          for name in MAYA_KEYSTORE_BASE64 MAYA_KEYSTORE_PASSWORD MAYA_KEY_ALIAS MAYA_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "Required GitHub Actions secret is missing: $name"
+              exit 1
+            fi
+          done
 
-      - name: Upload final APK
+          printf '%s' "$MAYA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/maya-release.jks"
+          test -s "$RUNNER_TEMP/maya-release.jks"
+          export MAYA_KEYSTORE_FILE="$RUNNER_TEMP/maya-release.jks"
+
+          gradle :app:assembleRelease --stacktrace
+
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/MAYA-Beyond-Ultimate-v3.0-release.apk
+          test -s dist/MAYA-Beyond-Ultimate-v3.0-release.apk
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs dist/MAYA-Beyond-Ultimate-v3.0-release.apk
+
+      - name: Upload signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MAYA-Beyond-Ultimate-APK
-          path: dist/MAYA-Beyond-Ultimate-v3.0-debug.apk
+          name: MAYA-Beyond-Ultimate-v3.0-Production-Release
+          path: dist/MAYA-Beyond-Ultimate-v3.0-release.apk
           if-no-files-found: error
