@@ -41,7 +41,7 @@ import com.k2fsa.sherpa.onnx.getKeywordsFile
 class MayaListeningService : Service() {
 
     companion object {
-        const val CHANNEL_ID = "maya_listening_channel"
+        const val CHANNEL_ID = "maya_listening_channel_v2"
         const val NOTIFICATION_ID = 1001
         const val ACTION_WAKE_WORD = "com.maya.ai.ACTION_WAKE_WORD"
         const val ACTION_UI_UPDATE = "com.maya.ai.ACTION_UI_UPDATE"
@@ -1976,7 +1976,7 @@ private fun askMaya(question: String) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "MAYA Voice Service",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_DEFAULT
             )
 
             val manager =
