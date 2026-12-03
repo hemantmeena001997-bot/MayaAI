@@ -22,6 +22,26 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Scan repository for leaked secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify Android security baseline
+        run: |
+          MANIFEST=app/src/main/AndroidManifest.xml
+          grep -q 'android:allowBackup="false"' "$MANIFEST"
+          grep -q 'android:usesCleartextTraffic="false"' "$MANIFEST"
+          ! grep -q 'android.permission.QUERY_ALL_PACKAGES' "$MANIFEST"
+          grep -q 'MayaSecureStorage.getLastReply(this)' app/src/main/java/com/maya/ai/MainActivity.kt
+          grep -q 'MayaSecureStorage.saveLastReply(this, message)' app/src/main/java/com/maya/ai/MayaListeningService.kt
+          grep -q 'isMinifyEnabled = true' app/build.gradle.kts
+          grep -q 'https://maya-ai-brain' app/src/main/java/com/maya/ai/MayaListeningService.kt
+          if grep -R -nE 'AIza[0-9A-Za-z_-]{30,}' app/src/main; then
+            echo "Possible Google API key found in Android client source"
+            exit 1
+          fi
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
