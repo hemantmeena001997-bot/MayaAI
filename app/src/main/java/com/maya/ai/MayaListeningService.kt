@@ -8,6 +8,7 @@ import android.util.Log
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
+import android.app.PendingIntent
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
@@ -22,6 +23,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Process
+import android.os.PowerManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -41,7 +43,7 @@ import com.k2fsa.sherpa.onnx.getKeywordsFile
 class MayaListeningService : Service() {
 
     companion object {
-        const val CHANNEL_ID = "maya_listening_channel_v2"
+        const val CHANNEL_ID = "maya_listening_channel_v3"
         const val NOTIFICATION_ID = 1001
         const val ACTION_WAKE_WORD = "com.maya.ai.ACTION_WAKE_WORD"
         const val ACTION_UI_UPDATE = "com.maya.ai.ACTION_UI_UPDATE"
@@ -62,6 +64,7 @@ class MayaListeningService : Service() {
 
     private var audioRecord: AudioRecord? = null
     private var audioThread: Thread? = null
+    private var listeningWakeLock: PowerManager.WakeLock? = null
     private var recognizer: SpeechRecognizer? = null
     private var speaker: TextToSpeech? = null
     private var speechPlayer: MediaPlayer? = null
@@ -89,8 +92,34 @@ class MayaListeningService : Service() {
 
     private fun publishReplyToApp(message: String) {
         MayaSecureStorage.saveLastReply(this, message)
-
         publishToApp(message)
+    }
+
+    private fun acquireListeningWakeLock() {
+        try {
+            val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+            if (listeningWakeLock?.isHeld == true) return
+            listeningWakeLock = powerManager.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "$packageName:MAYA_LISTENING"
+            ).apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+            Log.i("MAYA_VOICE", "Partial wake lock acquired for continuous listening")
+        } catch (error: Exception) {
+            Log.e("MAYA_VOICE", "Could not acquire listening wake lock", error)
+        }
+    }
+
+    private fun releaseListeningWakeLock() {
+        try {
+            listeningWakeLock?.let { if (it.isHeld) it.release() }
+        } catch (error: Exception) {
+            Log.w("MAYA_VOICE", "Could not release listening wake lock", error)
+        } finally {
+            listeningWakeLock = null
+        }
     }
 
     override fun onCreate() {
@@ -149,6 +178,7 @@ class MayaListeningService : Service() {
             return START_NOT_STICKY
         }
 
+        acquireListeningWakeLock()
         publishToApp("MAYA Voice Service foreground में चालू है।")
         if (!speakerInitializationStarted) {
             speakerInitializationStarted = true
@@ -1928,12 +1958,29 @@ private fun askMaya(question: String) {
     }
 
     private fun makeNotification(message: String): Notification {
-        return Notification.Builder(this, CHANNEL_ID)
+        val openAppIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentIntent = PendingIntent.getActivity(
+            this,
+            NOTIFICATION_ID,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("MAYA AI")
             .setContentText(message)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentIntent(contentIntent)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
-            .build()
+            .setOnlyAlertOnce(true)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
+        return builder.build()
     }
 
     private fun updateNotification(message: String) {
@@ -1955,8 +2002,12 @@ private fun askMaya(question: String) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "MAYA Voice Service",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Ongoing status for MAYA microphone and wake-word listening"
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            }
 
             val manager =
                 getSystemService(NotificationManager::class.java)
@@ -1997,6 +2048,7 @@ private fun askMaya(question: String) {
         speechFile = null
 
         networkExecutor.shutdownNow()
+        releaseListeningWakeLock()
 
         super.onDestroy()
     }
