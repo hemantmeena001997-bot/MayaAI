@@ -104,7 +104,14 @@ messageState.value =
         }
     }
 
-        private val permissionLauncher =
+        private val notificationPermissionLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { _ ->
+            continueToMicrophonePermission()
+        }
+
+    private val permissionLauncher =
         registerForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { granted ->
@@ -201,6 +208,22 @@ onDeviceInfo = {
     }
         private fun checkMicrophonePermission() {
         if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+            return
+        }
+        continueToMicrophonePermission()
+    }
+
+    private fun continueToMicrophonePermission() {
+        if (
             ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.RECORD_AUDIO
@@ -208,9 +231,7 @@ onDeviceInfo = {
         ) {
             startMayaService()
         } else {
-            permissionLauncher.launch(
-                Manifest.permission.RECORD_AUDIO
-            )
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
