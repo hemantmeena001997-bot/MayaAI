@@ -166,6 +166,25 @@ onDeviceInfo = {
         )
     }
 
+        // Start hands-free listening as soon as MAYA is opened.
+        // Android requires the app to be visible before starting a microphone FGS.
+        autoStartMayaVoice()
+    }
+
+    private fun autoStartMayaVoice() {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+        } else {
+            continueToMicrophonePermission()
+        }
     }
 
     override fun onDestroy() {

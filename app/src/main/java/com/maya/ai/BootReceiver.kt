@@ -43,7 +43,7 @@ class BootReceiver : BroadcastReceiver() {
         val notification = Notification.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("MAYA AI")
-            .setContentText("MAYA तैयार है। Listening शुरू करने के लिए टैप करें।")
+            .setContentText("MAYA को खोलें। मैं अपने आप सुनना शुरू कर दूँगी।")
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .setPriority(Notification.PRIORITY_HIGH)
