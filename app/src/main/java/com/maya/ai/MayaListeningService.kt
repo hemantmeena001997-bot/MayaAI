@@ -86,10 +86,7 @@ class MayaListeningService : Service() {
     }
 
     private fun publishReplyToApp(message: String) {
-        getSharedPreferences("maya_data", MODE_PRIVATE)
-            .edit()
-            .putString("last_reply", message)
-            .apply()
+        MayaSecureStorage.saveLastReply(this, message)
 
         publishToApp(message)
     }
