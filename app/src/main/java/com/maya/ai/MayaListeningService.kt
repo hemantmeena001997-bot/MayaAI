@@ -405,10 +405,12 @@ class MayaListeningService : Service() {
                     override fun onError(error: Int) {
                         recognizer?.destroy()
                         recognizer = null
+                        conversationMode = false
+                        cancelConversationTimeout()
 
                         if (serviceStopping) return
 
-                        updateNotification("फिर से सुनने के लिए तैयार हूँ")
+                        updateNotification("फिर से Wake Word सुनने के लिए तैयार हूँ")
 
                         mainHandler.postDelayed({
                             if (!serviceStopping) {
@@ -431,6 +433,10 @@ class MayaListeningService : Service() {
                         recognizer?.destroy()
                         recognizer = null
                         cancelConversationTimeout()
+
+                        // One command per wake-word activation. Do not keep the
+                        // microphone open while media playback continues.
+                        conversationMode = false
 
                         if (!words.isNullOrBlank()) {
 
@@ -1019,8 +1025,10 @@ command.contains("होम स्क्रीन") -> {
         } catch (e: Exception) {
             recognizer?.destroy()
             recognizer = null
+            conversationMode = false
+            cancelConversationTimeout()
 
-            updateNotification("सुनने में समस्या हुई")
+            updateNotification("सुनने में समस्या हुई; Wake Word का इंतज़ार है")
 
             mainHandler.postDelayed({
                 if (!serviceStopping) {
