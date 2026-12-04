@@ -69,7 +69,6 @@ class MayaListeningService : Service() {
     private var speaker: TextToSpeech? = null
     private var speechPlayer: MediaPlayer? = null
     private var speechFile: File? = null
-    private var resumeMediaPackage: String? = null
     private var ttsReady = false
     @Volatile
     private var speakerInitializationStarted = false
@@ -1947,12 +1946,8 @@ private fun askMaya(question: String) {
             return
         }
 
-        // Pause the currently playing media only while MAYA speaks.
-        // Remember the exact player so we resume only the same session afterwards.
-        if (resumeMediaPackage == null) {
-            resumeMediaPackage = MayaMediaEngine.pauseForAssistantSpeech(this)
-        }
-
+        // Keep assistant replies independent from media transport controls.
+        // Sending pause/play to YouTube around every reply can cause playback toggling.
         updateNotification("MAYA जवाब दे रही है...")
 
         speaker?.setPitch(1.05f)
@@ -1991,7 +1986,7 @@ private fun askMaya(question: String) {
             speechPlayer = player
             player.setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
             )
@@ -2023,12 +2018,7 @@ private fun askMaya(question: String) {
     }
 
     private fun finishSpeechPlayback() {
-        val packageToResume = resumeMediaPackage
-        resumeMediaPackage = null
         if (!serviceStopping) {
-            if (packageToResume != null) {
-                MayaMediaEngine.resumeAfterAssistantSpeech(this, packageToResume)
-            }
             if (conversationMode) {
                 resetConversationTimeout()
                 startCommandListening()
