@@ -99,13 +99,21 @@ object MayaMediaEngine {
             ?.firstOrNull { it.packageName == YOUTUBE_PACKAGE }
             ?: return false
         return try {
-            val state = youtube.playbackState?.state
-            if (state != PlaybackState.STATE_PLAYING &&
-                state != PlaybackState.STATE_BUFFERING
+            val playback = youtube.playbackState
+            val state = playback?.state
+            if (state == PlaybackState.STATE_PLAYING ||
+                state == PlaybackState.STATE_BUFFERING
+            ) {
+                true
+            } else if (
+                playback != null &&
+                (playback.actions and PlaybackState.ACTION_PLAY) != 0L
             ) {
                 youtube.transportControls.play()
+                true
+            } else {
+                false
             }
-            true
         } catch (_: Exception) {
             false
         }
