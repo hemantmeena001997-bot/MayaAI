@@ -130,10 +130,10 @@ messageState.value =
             ActivityResultContracts.RequestPermission()
         ) { granted ->
             if (granted) {
-                messageState.value = "माइक्रोफोन अनुमति मिल गई। MAYA Voice Service शुरू कर रही है..."
-                // Start immediately while the Activity is visible. Optional
-                // Contacts/Camera prompts must never block microphone startup.
-                startMayaService()
+                messageState.value = "माइक्रोफोन अनुमति मिल गई। बाकी आवश्यक अनुमति जाँची जा रही है..."
+                // Finish optional permission dialogs before starting the
+                // microphone foreground service. This keeps the Activity
+                // visible when Android validates the microphone FGS start.
                 requestOptionalPermissionsThenStart()
             } else {
                 // Microphone is optional for opening and using MAYA's non-voice features.
@@ -153,6 +153,8 @@ messageState.value =
             } else {
                 Log.w("MAYA_PERMISSION", "Camera permission denied; flashlight commands will be unavailable")
             }
+            // Camera is optional; voice startup must continue either way.
+            startMayaService()
         }
 
         override fun onCreate(savedInstanceState: Bundle?) {
@@ -301,8 +303,7 @@ onDeviceInfo = {
         Log.i("MAYA_STARTUP", "continueToMicrophonePermission; granted=$granted")
 
         if (granted) {
-            messageState.value = "माइक्रोफोन अनुमति मिल गई। MAYA Voice Service शुरू कर रही है..."
-            startMayaService()
+            messageState.value = "माइक्रोफोन अनुमति मिल गई। बाकी आवश्यक अनुमति जाँची जा रही है..."
             requestOptionalPermissionsThenStart()
         } else {
             messageState.value = "माइक्रोफोन अनुमति माँगी जा रही है..."
@@ -333,6 +334,10 @@ onDeviceInfo = {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
             return
         }
+
+        // All optional permission prompts are complete (granted or denied).
+        // Start the microphone service only while this Activity is visible.
+        startMayaService()
     }
 
     private fun showMicrophonePermissionNotification() {
