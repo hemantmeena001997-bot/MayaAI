@@ -1073,7 +1073,7 @@ command.contains("होम स्क्रीन") -> {
         val actions = if (action == android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS) {
             listOf(
                 android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
-                android.provider.Settings.ACTION_POWER_USAGE_SUMMARY,
+                "android.intent.action.POWER_USAGE_SUMMARY",
                 android.provider.Settings.ACTION_SETTINGS
             )
         } else {
