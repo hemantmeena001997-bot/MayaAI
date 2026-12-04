@@ -728,6 +728,14 @@ class MayaListeningService : Service() {
                                 }
                                 
                                 
+                                isGenericMediaPlayCommand(command) -> {
+                                    val result = MayaMediaEngine.control(
+                                        this@MayaListeningService,
+                                        MayaMediaEngine.Action.PLAY
+                                    )
+                                    speakReply(result.message)
+                                }
+
                                 (
                                     command.contains("youtube") ||
                                     command.contains("यूट्यूब") ||
@@ -1601,6 +1609,36 @@ c.contains("फोन की सेटिंग") -> {
 
     
     
+
+private fun isGenericMediaPlayCommand(command: String): Boolean {
+    val c = command.lowercase(Locale.ROOT).trim()
+    val hasPlayIntent = listOf(
+        "play", "resume", "continue", "start", "chalao", "chala do",
+        "bajao", "baja do", "चलाओ", "चला दो", "बजाओ", "बजा दो",
+        "चालू करो", "शुरू करो", "फिर चलाओ", "दोबारा चलाओ"
+    ).any { c.contains(it) }
+    val hasMediaWord = listOf(
+        "music", "song", "songs", "gaana", "gaane", "gana", "gane",
+        "म्यूजिक", "म्यूज़िक", "गाना", "गाने", "संगीत"
+    ).any { c.contains(it) }
+    if (!hasPlayIntent || !hasMediaWord) return false
+
+    // If an artist/title remains after removing command filler, treat it as
+    // a YouTube search request rather than a generic active-session PLAY.
+    val target = c
+        .replace(
+            Regex("(?i)\\b(play|resume|continue|start|please|the|my|music|song|songs|gaana|gaane|gana|gane|chalao|chala|do|bajao|baja|karo|kar|now|it|this|on)\\b"),
+            " "
+        )
+        .replace(
+            Regex("चलाओ|चला दो|बजाओ|बजा दो|चालू करो|शुरू करो|फिर|दोबारा|गाना|गाने|म्यूजिक|म्यूज़िक|संगीत|प्लीज|कृपया|को|का|की|के"),
+            " "
+        )
+        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+    return target.isEmpty()
+}
 
 private fun openMayaApp(appName: String): Boolean {
 
