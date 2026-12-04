@@ -1,6 +1,8 @@
 package com.maya.ai
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -32,14 +34,108 @@ class MayaAccessibilityService : AccessibilityService() {
     }
 
     private fun scheduleYouTubeResultScan() {
-        if (scanScheduled || pendingYouTubeQuery.isNullOrBlank()) return
+        if (scanScheduled || (pendingYouTubeQuery.isNullOrBlank() &&
+                pendingYouTubeAction.isNullOrBlank())) return
         scanScheduled = true
-        // YouTube updates its result list in several small accessibility events.
-        // Wait briefly so the result cards and their clickable parents are ready.
         mainHandler.postDelayed({
             scanScheduled = false
-            selectMatchingYouTubeResult()
+            if (!pendingYouTubeAction.isNullOrBlank()) performPendingYouTubeAction()
+            else selectMatchingYouTubeResult()
         }, RESULT_SCAN_DELAY_MS)
+    }
+
+    private fun performPendingYouTubeAction() {
+        val action = pendingYouTubeAction?.trim().orEmpty()
+        if (action.isBlank()) return
+
+        if (action == "short_next" || action == "short_previous") {
+            val metrics = resources.displayMetrics
+            val x = metrics.widthPixels * 0.5f
+            val fromY = if (action == "short_next") metrics.heightPixels * 0.82f else metrics.heightPixels * 0.22f
+            val toY = if (action == "short_next") metrics.heightPixels * 0.22f else metrics.heightPixels * 0.82f
+            val path = Path().apply { moveTo(x, fromY); lineTo(x, toY) }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0, 320))
+                .build()
+            if (dispatchGesture(gesture, null, null)) {
+                pendingYouTubeAction = null
+                Log.i("MAYA_YOUTUBE", "Shorts swipe dispatched: $action")
+            }
+            return
+        }
+
+        val root = rootInActiveWindow ?: return
+        try {
+            val labels = when {
+                action == "like" -> listOf("like this video", "like", "पसंद करें", "वीडियो पसंद")
+                action == "unlike" -> listOf("unlike", "remove like", "लाइक हटाएं", "पसंद हटाएं")
+                action == "subscribe" -> listOf("subscribe", "सदस्यता लें", "सब्सक्राइब")
+                action == "unsubscribe" -> listOf("subscribed", "unsubscribe", "सदस्यता ली", "सब्सक्राइब किया")
+                action == "unsubscribe_confirm" -> listOf("unsubscribe", "सदस्यता समाप्त", "अनसब्सक्राइब")
+                action == "playlist_save" || action.startsWith("playlist:") -> listOf("save", "save to playlist", "सेव", "प्लेलिस्ट में सेव")
+                action.startsWith("playlist_select:") -> listOf(action.substringAfter("playlist_select:"))
+                else -> emptyList()
+            }
+            if (labels.isEmpty()) return
+            val node = findActionNode(root, labels, action) ?: return
+            var clickable: AccessibilityNodeInfo? = node
+            var depth = 0
+            while (clickable != null && !clickable.isClickable && depth < MAX_CLICK_PARENT_DEPTH) {
+                val parent = clickable.parent
+                if (clickable !== node) clickable.recycle()
+                clickable = parent
+                depth++
+            }
+            val clicked = clickable?.isClickable == true &&
+                clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            if (clickable !== node) clickable?.recycle()
+            node.recycle()
+
+            if (clicked) {
+                pendingYouTubeAction = when {
+                    action == "unsubscribe" -> "unsubscribe_confirm"
+                    action.startsWith("playlist:") -> "playlist_select:${action.substringAfter("playlist:")}"
+                    else -> null
+                }
+                Log.i("MAYA_YOUTUBE", "YouTube action clicked: $action")
+            }
+        } catch (error: Exception) {
+            Log.w("MAYA_YOUTUBE", "YouTube voice action failed: $action", error)
+        } finally {
+            root.recycle()
+        }
+    }
+
+    private fun findActionNode(
+        root: AccessibilityNodeInfo,
+        labels: List<String>,
+        action: String
+    ): AccessibilityNodeInfo? {
+        var match: AccessibilityNodeInfo? = null
+        fun visit(node: AccessibilityNodeInfo) {
+            if (match != null) return
+            val raw = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+                .joinToString(" ").lowercase(Locale.ROOT).trim()
+            val normalized = normalize(raw)
+            val found = labels.any { label ->
+                val candidate = normalize(label)
+                candidate.isNotBlank() && normalized.contains(candidate)
+            }
+            val safeLikeMatch = action != "like" ||
+                (!normalized.contains("unlike") && !normalized.contains("dislike"))
+            if (found && safeLikeMatch) {
+                match = AccessibilityNodeInfo.obtain(node)
+                return
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child)
+                child.recycle()
+                if (match != null) return
+            }
+        }
+        visit(root)
+        return match
     }
 
     private fun selectMatchingYouTubeResult() {
@@ -144,8 +240,20 @@ class MayaAccessibilityService : AccessibilityService() {
         @Volatile
         private var pendingYouTubeQuery: String? = null
 
+        @Volatile
+        private var pendingYouTubeAction: String? = null
+
         fun requestYouTubeAutoplay(query: String) {
             pendingYouTubeQuery = query.trim().takeIf { it.isNotEmpty() }
+            pendingYouTubeAction = null
+        }
+
+        fun requestYouTubeAction(action: String): Boolean {
+            val service = instance ?: return false
+            pendingYouTubeQuery = null
+            pendingYouTubeAction = action.trim().takeIf { it.isNotEmpty() }
+            service.mainHandler.post { service.scheduleYouTubeResultScan() }
+            return pendingYouTubeAction != null
         }
     }
 

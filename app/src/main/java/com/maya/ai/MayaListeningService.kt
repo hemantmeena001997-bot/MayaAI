@@ -539,6 +539,72 @@ class MayaListeningService : Service() {
         audioThread?.start()
     }
 
+    private fun handleYouTubeVoiceCommand(command: String): Boolean {
+        val c = command.lowercase(Locale.ROOT).trim()
+        val isShortsCommand = c.contains("short") || c.contains("शॉर्ट")
+        val isVideoAction = c.contains("this video") || c.contains("इस वीडियो") ||
+            c.contains("इस गाने") || c.contains("youtube") || c.contains("यूट्यूब") ||
+            isShortsCommand
+
+        val action: String
+        val reply: String
+        when {
+            isShortsCommand && (c.contains("next") || c.contains("अगला") ||
+                c.contains("आगे") || c.contains("ऊपर")) -> {
+                action = "short_next"
+                reply = "अगला Short दिखा रही हूँ।"
+            }
+            isShortsCommand && (c.contains("previous") || c.contains("पिछला") ||
+                c.contains("पीछे") || c.contains("वापस")) -> {
+                action = "short_previous"
+                reply = "पिछला Short दिखा रही हूँ।"
+            }
+            (c.contains("unsubscribe") || c.contains("अनसब्सक्राइब") ||
+                c.contains("सदस्यता हटाओ") || c.contains("सब्सक्रिप्शन हटाओ")) &&
+                (isVideoAction || c.contains("channel") || c.contains("चैनल")) -> {
+                action = "unsubscribe"
+                reply = "Unsubscribe करने की कोशिश कर रही हूँ।"
+            }
+            (c.contains("subscribe") || c.contains("सब्सक्राइब") ||
+                c.contains("सदस्यता लो")) &&
+                (isVideoAction || c.contains("channel") || c.contains("चैनल")) -> {
+                action = "subscribe"
+                reply = "Channel Subscribe करने की कोशिश कर रही हूँ।"
+            }
+            (c.contains("unlike") || c.contains("अनलाइक") ||
+                c.contains("लाइक हटाओ")) && isVideoAction -> {
+                action = "unlike"
+                reply = "Video से Like हटाने की कोशिश कर रही हूँ।"
+            }
+            (c.contains("like") || c.contains("लाइक")) && isVideoAction -> {
+                action = "like"
+                reply = "Video Like करने की कोशिश कर रही हूँ।"
+            }
+            (c.contains("playlist") || c.contains("प्लेलिस्ट")) &&
+                (c.contains("add") || c.contains("जोड़") || c.contains("डाल")) -> {
+                val marker = if (c.contains("playlist")) "playlist" else "प्लेलिस्ट"
+                val playlistName = c.substringAfter(marker, "")
+                    .replace(Regex("(?i)^\\s*(में|to|का नाम|नाम)\\s*"), "")
+                    .replace(Regex("(?i)^(please|add|this video|video)\\s*"), "")
+                    .trim()
+                if (playlistName.isBlank()) {
+                    speakReply("किस Playlist में जोड़ना है? Playlist का नाम बोलिए।")
+                    return true
+                }
+                action = "playlist:$playlistName"
+                reply = "$playlistName Playlist में जोड़ने की कोशिश कर रही हूँ।"
+            }
+            else -> return false
+        }
+
+        if (!MayaAccessibilityService.requestYouTubeAction(action)) {
+            speakReply("YouTube के लिए MAYA Accessibility चालू नहीं है या YouTube स्क्रीन उपलब्ध नहीं है।")
+            return true
+        }
+        speakReply(reply)
+        return true
+    }
+
     private fun startCommandListening() {
 
         if (serviceStopping) return
@@ -640,6 +706,9 @@ class MayaListeningService : Service() {
                             val command = words.lowercase(Locale.ROOT)
                             
                             when {
+                                handleYouTubeVoiceCommand(command) -> {
+                                }
+
                                 handleAdvancedSettingCommand(command) -> {
                                 }
     
