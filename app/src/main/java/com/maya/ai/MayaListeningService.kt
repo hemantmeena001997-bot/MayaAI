@@ -2031,14 +2031,26 @@ private fun askMaya(question: String) {
     }
 
     private fun finishSpeechPlayback() {
-        if (!serviceStopping) {
-            if (conversationMode) {
-                resetConversationTimeout()
-                startCommandListening()
-            } else {
-                startWakeWordListening()
-            }
+        if (serviceStopping) return
+
+        // A single wake-word activation should open one command-recognition
+        // session only. Recreating SpeechRecognizer after every reply repeatedly
+        // switches Android's microphone capture session while media is playing.
+        // End the command window after MAYA speaks and return to the lightweight
+        // Sherpa wake-word listener; the next command starts with "Hello MAYA".
+        conversationMode = false
+        cancelConversationTimeout()
+
+        try {
+            recognizer?.cancel()
+            recognizer?.destroy()
+        } catch (error: Exception) {
+            Log.w("MAYA_VOICE", "SpeechRecognizer cleanup after reply failed", error)
+        } finally {
+            recognizer = null
         }
+
+        startWakeWordListening()
     }
 
     private fun makeNotification(message: String): Notification {
