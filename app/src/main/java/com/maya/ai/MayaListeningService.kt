@@ -589,9 +589,22 @@ class MayaListeningService : Service() {
                         // returns MAYA to wake-word mode after inactivity.
                         if (conversationMode && (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
                                 error == SpeechRecognizer.ERROR_NO_MATCH)) {
+                            // Do not continuously recreate SpeechRecognizer while media is playing.
+                            // A no-speech/no-match result ends this command window and returns to
+                            // the lightweight wake-word listener instead of repeatedly reopening
+                            // Android's microphone capture session.
+                            conversationMode = false
+                            cancelConversationTimeout()
+                            updateNotification("आवाज़ साफ़ नहीं मिली। MAYA फिर से Wake Word सुन रही है...")
+
                             mainHandler.postDelayed({
-                                if (!serviceStopping && conversationMode) {
-                                    startCommandListening()
+                                if (
+                                    !serviceStopping &&
+                                    !conversationMode &&
+                                    !wakeListening &&
+                                    audioThread?.isAlive != true
+                                ) {
+                                    startWakeWordListening()
                                 }
                             }, 700)
                             return
