@@ -735,7 +735,31 @@ class MayaListeningService : Service() {
                                     command.startsWith("बजाओ ") ||
                                     command.startsWith("चलाओ ") ||
                                     command.contains("भजन") ||
-                                    command.contains("bhajan")
+                                    command.contains("bhajan") ||
+                                    (
+                                        (command.contains("चलाओ") ||
+                                         command.contains("बजाओ") ||
+                                         command.contains("चला दो") ||
+                                         command.contains("गाना चल") ||
+                                         command.contains("गाने चला") ||
+                                         command.contains("गाना बज") ||
+                                         command.contains("गाने बज") ||
+                                         command.contains("chalao") ||
+                                         command.contains("chala do") ||
+                                         command.contains("bajao") ||
+                                         command.contains("play")) &&
+                                        (command.contains("गाना") ||
+                                         command.contains("गाने") ||
+                                         command.contains("गाना") ||
+                                         command.contains("song") ||
+                                         command.contains("songs") ||
+                                         command.contains("music") ||
+                                         command.contains("gaana") ||
+                                         command.contains("gaane") ||
+                                         command.contains("gana") ||
+                                         command.contains("gane") ||
+                                         command.contains("भजन"))
+                                    )
                                 ) &&
                                 (
                                     command.contains("search") ||
@@ -745,9 +769,20 @@ class MayaListeningService : Service() {
                                     command.contains("ढूंढो") ||
                                     command.contains("चलाओ") ||
                                     command.contains("बजाओ") ||
+                                    command.contains("चला दो") ||
+                                    command.contains("chalao") ||
+                                    command.contains("chala do") ||
+                                    command.contains("bajao") ||
                                     command.contains("play") ||
                                     command.contains("भजन") ||
-                                    command.contains("bhajan")
+                                    command.contains("bhajan") ||
+                                    command.contains("song") ||
+                                    command.contains("songs") ||
+                                    command.contains("music") ||
+                                    command.contains("gaana") ||
+                                    command.contains("gaane") ||
+                                    command.contains("gana") ||
+                                    command.contains("gane")
                                 ) -> {
 
                                     val searchQuery = command
@@ -757,7 +792,7 @@ class MayaListeningService : Service() {
                                             " "
                                         )
                                         .replace(
-                                            Regex("यूट्यूब|पर|में|खोजो|खोज|ढूंढो|चलाओ|बजाओ|गाना|गाने|म्यूजिक|सॉन्ग|वीडियो|प्ले|करो|कृपया|का|की|के"),
+                                            Regex("यूट्यूब|पर|में|खोजो|खोज|ढूंढो|चलाओ|बजाओ|चला दो|गाना|गाने|म्यूजिक|सॉन्ग|वीडियो|प्ले|करो|कृपया|का|की|के|(?i)\\b(chalao|chala do|bajao|gaana|gaane|gana|gane|songs|song|music|please|play|search|find|on|in)\\b"),
                                             " "
                                         )
                                         .replace(Regex("\\s+"), " ")
