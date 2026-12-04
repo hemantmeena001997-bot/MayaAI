@@ -134,6 +134,16 @@ class MayaListeningService : Service() {
         startId: Int
     ): Int {
 
+        // Android may recreate a START_STICKY service with a null Intent after
+        // process death, while the app is in the background. A microphone FGS
+        // cannot be newly started from that state because RECORD_AUDIO is
+        // while-in-use. Never attempt startForeground() for a stale/null start.
+        if (intent == null) {
+            Log.w("MAYA_VOICE", "Ignoring null service restart; microphone FGS requires a visible user launch")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
         // A microphone foreground service must never start without RECORD_AUDIO.
         // This also prevents Android from restoring a stale listening notification.
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
@@ -213,7 +223,9 @@ class MayaListeningService : Service() {
             return START_NOT_STICKY
         }
 
-        return START_STICKY
+        // Do not let Android relaunch a microphone FGS after process death.
+        // The user must reopen MAYA, making the app eligible to use the mic.
+        return START_NOT_STICKY
     }
 
     private fun initializeSpeaker() {
