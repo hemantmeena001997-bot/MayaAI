@@ -11,6 +11,8 @@ import android.provider.Settings
 
 object MayaMediaEngine {
 
+    private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
+
     enum class Action { PLAY, PAUSE, TOGGLE, NEXT, PREVIOUS, STOP }
 
     data class Result(
@@ -89,12 +91,20 @@ object MayaMediaEngine {
     }
 
     private fun chooseController(list: List<MediaController>): MediaController? {
-        val playing = list.firstOrNull {
-            val state = it.playbackState?.state
-            state == PlaybackState.STATE_PLAYING ||
+        fun isPlaying(controller: MediaController): Boolean {
+            val state = controller.playbackState?.state
+            return state == PlaybackState.STATE_PLAYING ||
                 state == PlaybackState.STATE_BUFFERING
         }
-        return playing ?: list.firstOrNull()
+
+        // When YouTube has a session, voice media commands should control it
+        // even if another media app also has a paused/playing session.
+        val youtubePlaying = list.firstOrNull {
+            it.packageName == YOUTUBE_PACKAGE && isPlaying(it)
+        }
+        val youtubeSession = list.firstOrNull { it.packageName == YOUTUBE_PACKAGE }
+        val otherPlaying = list.firstOrNull(::isPlaying)
+        return youtubePlaying ?: youtubeSession ?: otherPlaying ?: list.firstOrNull()
     }
 
     private fun actionMessage(action: Action): String = when (action) {

@@ -3,6 +3,7 @@ package com.maya.ai
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -27,7 +28,8 @@ class MayaAccessibilityService : AccessibilityService() {
         if (event.packageName?.toString() != YOUTUBE_PACKAGE) return
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
             event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED
+            event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+            event.eventType != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
         ) return
 
         scheduleYouTubeResultScan()
@@ -150,6 +152,8 @@ class MayaAccessibilityService : AccessibilityService() {
                 .distinct()
             if (tokens.isEmpty()) return
 
+            if (submitYouTubeSearchIfNeeded(root, tokens)) return
+
             val match = findBestMatchingNode(root, tokens) ?: return
             var clickable: AccessibilityNodeInfo? = match
             var depth = 0
@@ -166,6 +170,7 @@ class MayaAccessibilityService : AccessibilityService() {
                     // Clear only after Android accepted the click. If the click
                     // fails, a later content event can retry instead of losing it.
                     pendingYouTubeQuery = null
+                    pendingYouTubeSearchSubmitted = false
                     Log.i("MAYA_YOUTUBE", "Clicked a YouTube result matching: $query")
                 } else {
                     Log.w("MAYA_YOUTUBE", "Matching result was found but its click was rejected")
@@ -179,6 +184,63 @@ class MayaAccessibilityService : AccessibilityService() {
         } finally {
             root.recycle()
         }
+    }
+
+    /**
+     * YouTube sometimes opens with the requested text prefilled in its search
+     * box but does not submit the query. Submit only when that editable field
+     * contains the requested words; never press Enter on arbitrary page text.
+     */
+    private fun submitYouTubeSearchIfNeeded(
+        root: AccessibilityNodeInfo,
+        tokens: List<String>
+    ): Boolean {
+        if (pendingYouTubeSearchSubmitted || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return false
+        }
+
+        var searchField: AccessibilityNodeInfo? = null
+        val required = if (tokens.size == 1) 1 else
+            kotlin.math.ceil(tokens.size * 0.75).toInt()
+
+        fun visit(node: AccessibilityNodeInfo) {
+            if (searchField != null) return
+            if (node.isVisibleToUser && node.isEditable) {
+                val label = normalize(
+                    listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+                        .joinToString(" ")
+                )
+                val score = tokens.count { token -> label.contains(token) }
+                if (score >= required) {
+                    searchField = AccessibilityNodeInfo.obtain(node)
+                    return
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child)
+                child.recycle()
+                if (searchField != null) return
+            }
+        }
+
+        visit(root)
+        val field = searchField ?: return false
+        val submitted = try {
+            field.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)
+        } catch (error: Exception) {
+            Log.w("MAYA_YOUTUBE", "Could not submit the prefilled YouTube search", error)
+            false
+        } finally {
+            field.recycle()
+        }
+
+        if (submitted) {
+            pendingYouTubeSearchSubmitted = true
+            Log.i("MAYA_YOUTUBE", "Submitted the prefilled YouTube search")
+            mainHandler.postDelayed({ scheduleYouTubeResultScan() }, 900L)
+        }
+        return submitted
     }
 
     private fun findBestMatchingNode(
@@ -225,10 +287,8 @@ class MayaAccessibilityService : AccessibilityService() {
         var depth = 0
         while (current != null && depth < MAX_CLICK_PARENT_DEPTH) {
             val className = current.className?.toString().orEmpty()
-            val viewId = current.viewIdResourceName.orEmpty()
             val isSearch = current.isEditable ||
-                className.contains("EditText", ignoreCase = true) ||
-                viewId.contains("search", ignoreCase = true)
+                className.contains("EditText", ignoreCase = true)
             val parent = if (isSearch) null else current.parent
             current.recycle()
             if (isSearch) return true
@@ -262,16 +322,21 @@ class MayaAccessibilityService : AccessibilityService() {
         private var pendingYouTubeQuery: String? = null
 
         @Volatile
+        private var pendingYouTubeSearchSubmitted: Boolean = false
+
+        @Volatile
         private var pendingYouTubeAction: String? = null
 
         fun requestYouTubeAutoplay(query: String) {
             pendingYouTubeQuery = query.trim().takeIf { it.isNotEmpty() }
+            pendingYouTubeSearchSubmitted = false
             pendingYouTubeAction = null
         }
 
         fun requestYouTubeAction(action: String): Boolean {
             val service = instance ?: return false
             pendingYouTubeQuery = null
+            pendingYouTubeSearchSubmitted = false
             pendingYouTubeAction = action.trim().takeIf { it.isNotEmpty() }
             service.mainHandler.post { service.scheduleYouTubeResultScan() }
             return pendingYouTubeAction != null
