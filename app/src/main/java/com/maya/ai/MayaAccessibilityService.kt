@@ -355,7 +355,14 @@ class MayaAccessibilityService : AccessibilityService() {
         root: AccessibilityNodeInfo,
         tokens: List<String>
     ): AccessibilityNodeInfo? {
-        var match: AccessibilityNodeInfo? = null
+        data class Candidate(
+            val node: AccessibilityNodeInfo,
+            val score: Int,
+            val metadata: Int,
+            val area: Long,
+            val depth: Int
+        )
+        val candidates = mutableListOf<Candidate>()
         val screenArea = resources.displayMetrics.widthPixels.toLong() *
             resources.displayMetrics.heightPixels.toLong()
 
@@ -364,7 +371,7 @@ class MayaAccessibilityService : AccessibilityService() {
             var count = 0
             var containsEditable = false
             fun collect(current: AccessibilityNodeInfo, depth: Int) {
-                if (depth > 7) return
+                if (depth > 8) return
                 if (current.isEditable ||
                     current.className?.toString()?.contains("EditText", true) == true
                 ) containsEditable = true
@@ -372,10 +379,7 @@ class MayaAccessibilityService : AccessibilityService() {
                     current.text?.toString(),
                     current.contentDescription?.toString()
                 ).joinToString(" ").trim()
-                if (value.isNotBlank()) {
-                    pieces.add(value)
-                    count++
-                }
+                if (value.isNotBlank()) { pieces.add(value); count++ }
                 for (index in 0 until current.childCount) {
                     val child = current.getChild(index) ?: continue
                     collect(child, depth + 1)
@@ -386,72 +390,95 @@ class MayaAccessibilityService : AccessibilityService() {
             return Triple(normalize(pieces.joinToString(" ")), count, containsEditable)
         }
 
-        fun visit(node: AccessibilityNodeInfo) {
-            if (match != null) return
-
-            if (node.isVisibleToUser && node.isClickable &&
-                !isInsideSearchInput(node)
-            ) {
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 24) return
+            if (node.isVisibleToUser && node.isClickable && !isInsideSearchInput(node)) {
                 val (combined, textCount, containsEditable) = subtreeDetails(node)
-                val score = tokens.count { token -> combined.contains(token) }
-                val required = if (tokens.size == 1) 1 else
-                    kotlin.math.ceil(tokens.size * 0.75).toInt()
+                val score = tokens.count { combined.contains(it) }
                 val viewId = node.viewIdResourceName.orEmpty().lowercase(Locale.ROOT)
-                val videoId = viewId.contains("video") ||
-                    viewId.contains("result") ||
+                val videoId = viewId.contains("video") || viewId.contains("result") ||
                     viewId.contains("compact")
-                val hasVideoMetadata = listOf(
-                    "views", "view ", "ago", "subscribers", "लाख व्यू",
-                    "हजार व्यू", "व्यू", "दिन पहले", "घंटे पहले",
-                    "मिनट पहले", "साल पहले"
+                val hasMetadata = listOf(
+                    "views", "view ", "ago", "लाख व्यू", "हजार व्यू", "व्यू",
+                    "दिन पहले", "घंटे पहले", "मिनट पहले", "साल पहले"
                 ).any { combined.contains(normalize(it)) }
-
+                val hasDuration = Regex("\\b\\d{1,2}:\\d{2}\\b").containsMatchIn(combined)
+                val channelCard = listOf(
+                    "subscribers", "view channel", "subscribe", "official channel",
+                    "चैनल देखें", "सब्सक्राइब"
+                ).any { combined.contains(normalize(it)) } && !hasMetadata && !hasDuration
+                val playlistOrMix = listOf(
+                    "mix ", "mix-", "playlist", "curated by youtube", "प्लेलिस्ट", "मिक्स"
+                ).any { combined.contains(normalize(it)) }
+                val searchContainer = viewId.contains("toolbar") ||
+                    (viewId.contains("search") && !viewId.contains("result") &&
+                        !viewId.contains("video"))
                 val bounds = Rect()
                 node.getBoundsInScreen(bounds)
-                val area = bounds.width().toLong().coerceAtLeast(0) *
-                    bounds.height().toLong().coerceAtLeast(0)
-                val plausibleCardSize = area > 0L &&
-                    (screenArea <= 0L || area < screenArea * 85L / 100L)
-                val searchContainer = viewId.contains("toolbar") ||
-                    (viewId.contains("search") &&
-                        !viewId.contains("result") &&
-                        !viewId.contains("video"))
+                val area = bounds.width().toLong().coerceAtLeast(0L) *
+                    bounds.height().toLong().coerceAtLeast(0L)
+                val plausible = area > 0L &&
+                    (screenArea <= 0L || area < screenArea * 92L / 100L)
+                val required = if (tokens.size == 1) 1 else
+                    kotlin.math.ceil(tokens.size * 0.75).toInt()
 
-                // Do not click a clickable search row that contains the
-                // editable query. A video card should expose its title plus
-                // channel/metadata or a YouTube video-result resource ID.
-                if (score >= required && plausibleCardSize &&
-                    !containsEditable && !searchContainer &&
-                    (videoId || hasVideoMetadata || textCount >= 2)
+                if (score >= required && plausible && !containsEditable &&
+                    !searchContainer && !channelCard && !playlistOrMix &&
+                    (videoId || hasMetadata || hasDuration || textCount >= 2)
                 ) {
-                    match = AccessibilityNodeInfo.obtain(node)
-                    return
+                    val metadataScore = (if (hasMetadata) 4 else 0) +
+                        (if (hasDuration) 2 else 0) + (if (videoId) 1 else 0)
+                    candidates.add(Candidate(
+                        AccessibilityNodeInfo.obtain(node), score, metadataScore, area, depth
+                    ))
                 }
             }
-
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
-                visit(child)
+                visit(child, depth + 1)
                 child.recycle()
-                if (match != null) return
             }
         }
 
-        visit(root)
-        if (match == null) {
-            Log.d("MAYA_YOUTUBE", "No matching clickable video card found yet")
+        try {
+            visit(root, 0)
+            if (candidates.isEmpty()) {
+                Log.d("MAYA_YOUTUBE", "No eligible individual video card found yet")
+                return null
+            }
+            val best = candidates.sortedWith(
+                compareByDescending<Candidate> { it.score }
+                    .thenByDescending { it.metadata }
+                    .thenBy { it.area }
+                    .thenByDescending { it.depth }
+            ).first()
+            Log.i("MAYA_YOUTUBE",
+                "Selected video candidate score=" + best.score +
+                    ", metadata=" + best.metadata + ", area=" + best.area)
+            candidates.filter { it !== best }.forEach { it.node.recycle() }
+            return best.node
+        } catch (error: Exception) {
+            candidates.forEach { it.node.recycle() }
+            Log.w("MAYA_YOUTUBE", "Video result ranking failed", error)
+            return null
         }
-        return match
     }
 
     private fun scheduleYouTubePlaybackCheck() {
-        mainHandler.postDelayed({
-            if (MayaMediaEngine.ensureYouTubePlayback(this)) {
-                Log.i("MAYA_YOUTUBE", "YouTube playback confirmed/requested via media session")
-            } else {
-                clickVisibleYouTubePlayButton()
-            }
-        }, 1800L)
+        // The player can appear before YouTube publishes its media session.
+        // Retry session discovery, but tap the visible Play control only once.
+        val delays = longArrayOf(1400L, 2600L, 4200L, 6200L)
+        delays.forEachIndexed { index, delay ->
+            mainHandler.postDelayed({
+                if (MayaMediaEngine.ensureYouTubePlayback(this)) {
+                    Log.i("MAYA_YOUTUBE", "YouTube playback active/requested on check " + (index + 1))
+                } else if (index == 0) {
+                    clickVisibleYouTubePlayButton()
+                } else {
+                    Log.d("MAYA_YOUTUBE", "Waiting for YouTube player/session, check " + (index + 1))
+                }
+            }, delay)
+        }
     }
 
     private fun clickVisibleYouTubePlayButton() {
