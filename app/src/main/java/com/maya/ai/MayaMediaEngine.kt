@@ -90,6 +90,27 @@ object MayaMediaEngine {
         }
     }
 
+    /**
+     * Ensures playback only on YouTube after MAYA has opened a selected result.
+     * Never redirects the Play command to another app's media session.
+     */
+    fun ensureYouTubePlayback(context: Context): Boolean {
+        val youtube = controllers(context)
+            ?.firstOrNull { it.packageName == YOUTUBE_PACKAGE }
+            ?: return false
+        return try {
+            val state = youtube.playbackState?.state
+            if (state != PlaybackState.STATE_PLAYING &&
+                state != PlaybackState.STATE_BUFFERING
+            ) {
+                youtube.transportControls.play()
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun chooseController(list: List<MediaController>): MediaController? {
         fun isPlaying(controller: MediaController): Boolean {
             val state = controller.playbackState?.state
