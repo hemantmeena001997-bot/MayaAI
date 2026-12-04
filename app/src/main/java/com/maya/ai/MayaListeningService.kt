@@ -1404,7 +1404,9 @@ c.contains("आवाज कम") -> {
                     val turnOff =
                         c.contains("बंद") ||
                         c.contains("off") ||
+                        c.contains("ऑफ") ||
                         c.contains("disable") ||
+                        c.contains("डिसेबल") ||
                         c.contains("stop")
 
                     manager.setInterruptionFilter(
