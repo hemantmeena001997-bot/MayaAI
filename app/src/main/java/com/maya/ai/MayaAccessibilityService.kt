@@ -193,11 +193,13 @@ class MayaAccessibilityService : AccessibilityService() {
                 listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
                     .joinToString(" ")
             )
-            if (label.isNotBlank()) {
+            // Never treat the search box itself (or anything inside it) as a
+            // video result. Otherwise MAYA can click the query field after
+            // seeing "Arijit Singh" there and never open a video.
+            val isSearchInput = isInsideSearchInput(node)
+            if (label.isNotBlank() && node.isVisibleToUser && !isSearchInput) {
                 val score = tokens.count { token -> label.contains(token) }
                 // For a multi-word request require at least 75% of its terms.
-                // This avoids clicking unrelated cards that happen to contain
-                // only a common word such as "Arijit" or "Singh".
                 val required = if (tokens.size == 1) 1 else
                     kotlin.math.ceil(tokens.size * 0.75).toInt()
                 if (score >= required && score > bestScore) {
@@ -216,6 +218,25 @@ class MayaAccessibilityService : AccessibilityService() {
 
         visit(root)
         return best
+    }
+
+    private fun isInsideSearchInput(node: AccessibilityNodeInfo): Boolean {
+        var current: AccessibilityNodeInfo? = AccessibilityNodeInfo.obtain(node)
+        var depth = 0
+        while (current != null && depth < MAX_CLICK_PARENT_DEPTH) {
+            val className = current.className?.toString().orEmpty()
+            val viewId = current.viewIdResourceName.orEmpty()
+            val isSearch = current.isEditable ||
+                className.contains("EditText", ignoreCase = true) ||
+                viewId.contains("search", ignoreCase = true)
+            val parent = if (isSearch) null else current.parent
+            current.recycle()
+            if (isSearch) return true
+            current = parent
+            depth++
+        }
+        current?.recycle()
+        return false
     }
 
     private fun normalize(value: String): String =
