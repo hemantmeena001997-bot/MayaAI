@@ -584,9 +584,9 @@ class MayaListeningService : Service() {
 
                         if (serviceStopping) return
 
-                        // Keep the short command session alive through ordinary
-                        // no-match / speech-timeout events. The session timer
-                        // returns MAYA to wake-word mode after inactivity.
+                        // A no-match or speech-timeout ends this command window.
+                        // Return to wake-word listening instead of reopening the
+                        // SpeechRecognizer repeatedly while media is playing.
                         if (conversationMode && (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
                                 error == SpeechRecognizer.ERROR_NO_MATCH)) {
                             // Do not continuously recreate SpeechRecognizer while media is playing.
