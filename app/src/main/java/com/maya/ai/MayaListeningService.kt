@@ -881,7 +881,7 @@ class MayaListeningService : Service() {
                                             " "
                                         )
                                         .replace(
-                                            Regex("यूट्यूब|पर|में|खोजो|खोज|ढूंढो|चलाओ|बजाओ|चला दो|गाना|गाने|म्यूजिक|सॉन्ग|वीडियो|प्ले|करो|कृपया|का|की|के|\\\\b(chalao|chala do|bajao|gaana|gaane|gana|gane|songs|song|music|please|play|search|find|on|in)\\\\b", RegexOption.IGNORE_CASE),
+                                            Regex("यूट्यूब|पर|में|खोजो|खोज|ढूंढो|चलाओ|बजाओ|चला दो|गाना|गाने|म्यूजिक|सॉन्ग|वीडियो|प्ले|करो|कृपया|का|की|के|पहला|पहली|मिलता|मिलती|जुलता|जुलती|\\b(chalao|chala do|bajao|gaana|gaane|gana|gane|songs|song|music|please|play|search|find|on|in|ka|ki|ke|pahla|pehla|milta|julta|first|similar|matching)\\b", RegexOption.IGNORE_CASE),
                                             " "
                                         )
                                         .replace(Regex("\\s+"), " ")
@@ -1708,11 +1708,11 @@ private fun isGenericMediaPlayCommand(command: String): Boolean {
     // a YouTube search request rather than a generic active-session PLAY.
     val target = c
         .replace(
-            Regex("(?i)\\b(play|resume|continue|start|please|the|my|music|song|songs|gaana|gaane|gana|gane|chalao|chala|do|bajao|baja|karo|kar|now|it|this|on)\\b"),
+            Regex("(?i)\\b(play|resume|continue|start|please|the|my|music|song|songs|gaana|gaane|gana|gane|chalao|chala|do|bajao|baja|karo|kar|now|it|this|on|ka|ki|ke|pahla|pehla|milta|julta|first|similar|matching)\\b"),
             " "
         )
         .replace(
-            Regex("चलाओ|चला दो|बजाओ|बजा दो|चालू करो|शुरू करो|फिर|दोबारा|गाना|गाने|म्यूजिक|म्यूज़िक|संगीत|प्लीज|कृपया|को|का|की|के"),
+            Regex("चलाओ|चला दो|बजाओ|बजा दो|चालू करो|शुरू करो|फिर|दोबारा|गाना|गाने|म्यूजिक|म्यूज़िक|संगीत|प्लीज|कृपया|पहला|पहली|मिलता|मिलती|जुलता|जुलती|को|का|की|के"),
             " "
         )
         .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
