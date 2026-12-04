@@ -792,7 +792,7 @@ class MayaListeningService : Service() {
                                             " "
                                         )
                                         .replace(
-                                            Regex("यूट्यूब|पर|में|खोजो|खोज|ढूंढो|चलाओ|बजाओ|चला दो|गाना|गाने|म्यूजिक|सॉन्ग|वीडियो|प्ले|करो|कृपया|का|की|के|(?i)\\b(chalao|chala do|bajao|gaana|gaane|gana|gane|songs|song|music|please|play|search|find|on|in)\\b"),
+                                            Regex("यूट्यूब|पर|में|खोजो|खोज|ढूंढो|चलाओ|बजाओ|चला दो|गाना|गाने|म्यूजिक|सॉन्ग|वीडियो|प्ले|करो|कृपया|का|की|के|\\\\b(chalao|chala do|bajao|gaana|gaane|gana|gane|songs|song|music|please|play|search|find|on|in)\\\\b", RegexOption.IGNORE_CASE),
                                             " "
                                         )
                                         .replace(Regex("\\s+"), " ")
