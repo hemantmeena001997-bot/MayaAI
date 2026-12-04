@@ -648,7 +648,7 @@ class MayaListeningService : Service() {
             .replace(Regex("(?i)'s|\\bka\\b|\\bki\\b|\\bke\\b"), "")
             .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
             .trim()
-            .replace(Regex("\s+"), " ")
+            .replace(Regex("\\s+"), " ")
 
         when (val lookup = searchContactLookup(contactName)) {
             is MayaContactEngine.LookupResult.Unique ->
@@ -760,7 +760,7 @@ class MayaListeningService : Service() {
                                             Regex("यूट्यूब|पर|में|खोजो|खोज|ढूंढो|चलाओ|बजाओ|गाना|गाने|म्यूजिक|सॉन्ग|वीडियो|प्ले|करो|कृपया|का|की|के"),
                                             " "
                                         )
-                                        .replace(Regex("\s+"), " ")
+                                        .replace(Regex("\\s+"), " ")
                                         .trim()
 
                                     val result = MayaMediaEngine.searchYouTube(
@@ -961,8 +961,8 @@ class MayaListeningService : Service() {
                                     command.startsWith("कॉल करो ") || command.startsWith("कॉल लगाओ ") ||
                                     command.contains(" को कॉल करो") || command.contains(" को फोन करो")) -> {
                                     val contactName = command
-                                        .replace(Regex("(?i)^(please\s+)?(call|dial)\s+"), "")
-                                        .replace(Regex("(\s+को)?\s*(कॉल करो|कॉल लगाओ|फोन करो)$"), "")
+                                        .replace(Regex("(?i)^(please\\s+)?(call|dial)\\s+"), "")
+                                        .replace(Regex("(\\s+को)?\\s*(कॉल करो|कॉल लगाओ|फोन करो)$"), "")
                                         .trim()
                                     handleContactLookup(contactName) { contact ->
                                         try {
@@ -1680,7 +1680,7 @@ private fun launchInstalledAppFromVoice(command: String): String? {
         .replace(Regex("(?i)\\b(open|launch|start|run|please|app|application)\\b"), " ")
         .replace(Regex("खोल दो|खोलो|ओपन करो|ओपन|ऐप खोलो|ऐप|चालू करो|खोलना है"), " ")
         .replace(Regex("\\b(kholo|khol do|chalao)\\b"), " ")
-        .replace(Regex("\s+"), " ")
+        .replace(Regex("\\s+"), " ")
         .trim()
 
     val aliases = mapOf(
@@ -1843,8 +1843,8 @@ private fun askMaya(question: String) {
 
                 val cleanReply = reply
                     .replace(Regex("[*_#`~]"), "")
-                    .replace(Regex("(?m)^\s*[-•]\s*"), "")
-                    .replace(Regex("\s+"), " ")
+                    .replace(Regex("(?m)^\\s*[-•]\\s*"), "")
+                    .replace(Regex("\\s+"), " ")
                     .trim()
 
                 mainHandler.post {
