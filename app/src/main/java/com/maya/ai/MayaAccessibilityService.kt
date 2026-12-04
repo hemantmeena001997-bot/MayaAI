@@ -1,66 +1,131 @@
 package com.maya.ai
 
 import android.accessibilityservice.AccessibilityService
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.util.Log
 import java.util.Locale
 
 /**
- * Supports explicit MAYA voice actions. YouTube autoplay is attempted only
- * after the user asks MAYA to play a named song and Accessibility is enabled.
+ * Handles explicit MAYA YouTube voice-play requests.
+ *
+ * Search results are inspected after the UI settles. A result is clicked only
+ * when its visible label strongly matches the requested artist/song; otherwise
+ * the request remains pending for the next accessibility event.
  */
 class MayaAccessibilityService : AccessibilityService() {
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var scanScheduled = false
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.packageName?.toString() != "com.google.android.youtube") return
-        val query = pendingYouTubeQuery ?: return
+        if (event == null) return
+        if (event.packageName?.toString() != YOUTUBE_PACKAGE) return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED
+        ) return
+
+        scheduleYouTubeResultScan()
+    }
+
+    private fun scheduleYouTubeResultScan() {
+        if (scanScheduled || pendingYouTubeQuery.isNullOrBlank()) return
+        scanScheduled = true
+        // YouTube updates its result list in several small accessibility events.
+        // Wait briefly so the result cards and their clickable parents are ready.
+        mainHandler.postDelayed({
+            scanScheduled = false
+            selectMatchingYouTubeResult()
+        }, RESULT_SCAN_DELAY_MS)
+    }
+
+    private fun selectMatchingYouTubeResult() {
+        val query = pendingYouTubeQuery?.trim().orEmpty()
+        if (query.isBlank()) return
+
         val root = rootInActiveWindow ?: return
         try {
-            val tokens = query.lowercase(Locale.ROOT)
+            val tokens = normalize(query)
                 .split(Regex("\\s+"))
-                .filter { it.length >= 3 }
+                .filter { it.length >= 2 }
                 .distinct()
             if (tokens.isEmpty()) return
-            val match = findMatchingVideo(root, tokens)
-            if (match != null) {
-                var clickable: AccessibilityNodeInfo? = match
-                var depth = 0
-                while (clickable != null && !clickable.isClickable && depth < 7) {
-                    clickable = clickable.parent
-                    depth++
-                }
-                if (clickable?.isClickable == true && clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                    pendingYouTubeQuery = null
-                    Log.i("MAYA_YOUTUBE", "Selected a matching YouTube result for voice playback")
-                }
+
+            val match = findBestMatchingNode(root, tokens) ?: return
+            var clickable: AccessibilityNodeInfo? = match
+            var depth = 0
+            while (clickable != null && !clickable.isClickable && depth < MAX_CLICK_PARENT_DEPTH) {
+                val parent = clickable.parent
+                clickable.recycle()
+                clickable = parent
+                depth++
             }
-        } catch (e: Exception) {
-            Log.w("MAYA_YOUTUBE", "Could not select YouTube result", e)
+
+            if (clickable?.isClickable == true) {
+                val clicked = clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                if (clicked) {
+                    // Clear only after Android accepted the click. If the click
+                    // fails, a later content event can retry instead of losing it.
+                    pendingYouTubeQuery = null
+                    Log.i("MAYA_YOUTUBE", "Clicked a YouTube result matching: $query")
+                } else {
+                    Log.w("MAYA_YOUTUBE", "Matching result was found but its click was rejected")
+                }
+            } else {
+                Log.d("MAYA_YOUTUBE", "Matching text found; waiting for a clickable result card")
+            }
+            clickable?.recycle()
+        } catch (error: Exception) {
+            Log.w("MAYA_YOUTUBE", "YouTube result selection failed", error)
         } finally {
             root.recycle()
         }
     }
 
-    private fun findMatchingVideo(
-        node: AccessibilityNodeInfo,
+    private fun findBestMatchingNode(
+        root: AccessibilityNodeInfo,
         tokens: List<String>
     ): AccessibilityNodeInfo? {
-        val label = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
-            .joinToString(" ")
-            .lowercase(Locale.ROOT)
-        val matched = tokens.count { label.contains(it) }
-        if (label.isNotBlank() && matched >= ((tokens.size + 1) / 2).coerceAtLeast(1)) {
-            return AccessibilityNodeInfo.obtain(node)
+        var best: AccessibilityNodeInfo? = null
+        var bestScore = 0
+
+        fun visit(node: AccessibilityNodeInfo) {
+            val label = normalize(
+                listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+                    .joinToString(" ")
+            )
+            if (label.isNotBlank()) {
+                val score = tokens.count { token -> label.contains(token) }
+                // For a multi-word request require at least 75% of its terms.
+                // This avoids clicking unrelated cards that happen to contain
+                // only a common word such as "Arijit" or "Singh".
+                val required = if (tokens.size == 1) 1 else
+                    kotlin.math.ceil(tokens.size * 0.75).toInt()
+                if (score >= required && score > bestScore) {
+                    best?.recycle()
+                    best = AccessibilityNodeInfo.obtain(node)
+                    bestScore = score
+                }
+            }
+
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child)
+                child.recycle()
+            }
         }
-        for (i in 0 until node.childCount) {
-            val child = node.getChild(i) ?: continue
-            val result = findMatchingVideo(child, tokens)
-            child.recycle()
-            if (result != null) return result
-        }
-        return null
+
+        visit(root)
+        return best
     }
+
+    private fun normalize(value: String): String =
+        value.lowercase(Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
 
     override fun onInterrupt() = Unit
 
@@ -68,21 +133,31 @@ class MayaAccessibilityService : AccessibilityService() {
     fun goBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
 
     companion object {
-        @Volatile var instance: MayaAccessibilityService? = null
+        private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
+        private const val RESULT_SCAN_DELAY_MS = 450L
+        private const val MAX_CLICK_PARENT_DEPTH = 7
+
+        @Volatile
+        var instance: MayaAccessibilityService? = null
             private set
-        @Volatile private var pendingYouTubeQuery: String? = null
+
+        @Volatile
+        private var pendingYouTubeQuery: String? = null
 
         fun requestYouTubeAutoplay(query: String) {
-            pendingYouTubeQuery = query
+            pendingYouTubeQuery = query.trim().takeIf { it.isNotEmpty() }
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        Log.i("MAYA_YOUTUBE", "MAYA Accessibility connected")
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        scanScheduled = false
         if (instance === this) instance = null
         super.onDestroy()
     }
