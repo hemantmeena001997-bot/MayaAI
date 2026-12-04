@@ -3,6 +3,8 @@ package com.maya.ai
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.graphics.Rect
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -158,13 +160,31 @@ class MayaAccessibilityService : AccessibilityService() {
             val text = normalize(node.text?.toString().orEmpty())
             val exactLabel = description in labels || text in labels
             val buttonLike = className.contains("Button", ignoreCase = true) ||
-                className.contains("ImageView", ignoreCase = true)
+                className.contains("ImageView", ignoreCase = true) ||
+                className.contains("View", ignoreCase = true)
+
             if (node.isVisibleToUser && !node.isEditable &&
                 !className.contains("EditText", ignoreCase = true) &&
-                node.isClickable && exactLabel && buttonLike
+                exactLabel && buttonLike
             ) {
-                match = AccessibilityNodeInfo.obtain(node)
-                return
+                // The icon/text node is often not clickable itself; YouTube
+                // puts the click action on one of its parent containers.
+                var candidate: AccessibilityNodeInfo? =
+                    AccessibilityNodeInfo.obtain(node)
+                var depth = 0
+                while (candidate != null && !candidate.isClickable &&
+                    depth < MAX_CLICK_PARENT_DEPTH
+                ) {
+                    val parent = candidate.parent
+                    candidate.recycle()
+                    candidate = parent
+                    depth++
+                }
+                if (candidate?.isClickable == true) {
+                    match = AccessibilityNodeInfo.obtain(candidate)
+                }
+                candidate?.recycle()
+                if (match != null) return
             }
 
             for (index in 0 until node.childCount) {
@@ -210,7 +230,8 @@ class MayaAccessibilityService : AccessibilityService() {
                     // fails, a later content event can retry instead of losing it.
                     pendingYouTubeQuery = null
                     pendingYouTubeSearchSubmitted = false
-                    Log.i("MAYA_YOUTUBE", "Clicked a YouTube result matching: $query")
+                    Log.i("MAYA_YOUTUBE", "Clicked first matching YouTube video card: $query")
+                    scheduleYouTubePlaybackCheck()
                 } else {
                     Log.w("MAYA_YOUTUBE", "Matching result was found but its click was rejected")
                 }
@@ -234,9 +255,7 @@ class MayaAccessibilityService : AccessibilityService() {
         root: AccessibilityNodeInfo,
         tokens: List<String>
     ): Boolean {
-        if (pendingYouTubeSearchSubmitted) {
-            return false
-        }
+        if (pendingYouTubeSearchSubmitted) return false
 
         var searchField: AccessibilityNodeInfo? = null
         val required = if (tokens.size == 1) 1 else
@@ -265,64 +284,112 @@ class MayaAccessibilityService : AccessibilityService() {
 
         visit(root)
         val field = searchField ?: return false
-        field.recycle()
 
-        // Use YouTube's visible Search button instead of an unsupported IME action.
-        val searchButton = findYouTubeSearchButton(root) ?: return false
-
-        var clickable: AccessibilityNodeInfo? = searchButton
-        var depth = 0
-        while (clickable != null && !clickable.isClickable && depth < MAX_CLICK_PARENT_DEPTH) {
-            val parent = clickable.parent
-            if (clickable !== searchButton) clickable.recycle()
-            clickable = parent
-            depth++
-        }
-
-        val submitted = try {
-            clickable?.isClickable == true &&
-                clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        // Prefer the Android IME's explicit Search/Enter action. Some YouTube
+        // versions expose no clickable Search icon in their accessibility tree.
+        val imeSubmitted = try {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                field.performAction(
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id
+                )
         } catch (error: Exception) {
-            Log.w("MAYA_YOUTUBE", "Could not click YouTube's Search button", error)
+            Log.w("MAYA_YOUTUBE", "IME Search action failed; trying Search button", error)
             false
         } finally {
-            if (clickable !== searchButton) clickable?.recycle()
+            field.recycle()
+        }
+
+        if (imeSubmitted) {
+            markYouTubeSearchSubmitted("IME")
+            return true
+        }
+
+        val searchButton = findYouTubeSearchButton(root) ?: return false
+        val submitted = try {
+            searchButton.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        } catch (error: Exception) {
+            Log.w("MAYA_YOUTUBE", "Could not click YouTube Search button", error)
+            false
+        } finally {
             searchButton.recycle()
         }
 
-        if (submitted) {
-            pendingYouTubeSearchSubmitted = true
-            Log.i("MAYA_YOUTUBE", "Clicked YouTube's Search button")
-            mainHandler.postDelayed({ scheduleYouTubeResultScan() }, 900L)
-        }
+        if (submitted) markYouTubeSearchSubmitted("button")
         return submitted
+    }
+
+    private fun markYouTubeSearchSubmitted(method: String) {
+        pendingYouTubeSearchSubmitted = true
+        Log.i("MAYA_YOUTUBE", "Submitted YouTube search using $method")
+        mainHandler.postDelayed({ scheduleYouTubeResultScan() }, 1400L)
     }
 
     private fun findBestMatchingNode(
         root: AccessibilityNodeInfo,
         tokens: List<String>
     ): AccessibilityNodeInfo? {
-        var best: AccessibilityNodeInfo? = null
-        var bestScore = 0
+        var match: AccessibilityNodeInfo? = null
+        val screenArea = resources.displayMetrics.widthPixels.toLong() *
+            resources.displayMetrics.heightPixels.toLong()
+
+        fun subtreeDetails(node: AccessibilityNodeInfo): Pair<String, Int> {
+            val pieces = mutableListOf<String>()
+            var count = 0
+            fun collect(current: AccessibilityNodeInfo, depth: Int) {
+                if (depth > 7) return
+                val value = listOfNotNull(
+                    current.text?.toString(),
+                    current.contentDescription?.toString()
+                ).joinToString(" ").trim()
+                if (value.isNotBlank()) {
+                    pieces.add(value)
+                    count++
+                }
+                for (index in 0 until current.childCount) {
+                    val child = current.getChild(index) ?: continue
+                    collect(child, depth + 1)
+                    child.recycle()
+                }
+            }
+            collect(node, 0)
+            return normalize(pieces.joinToString(" ")) to count
+        }
 
         fun visit(node: AccessibilityNodeInfo) {
-            val label = normalize(
-                listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
-                    .joinToString(" ")
-            )
-            // Never treat the search box itself (or anything inside it) as a
-            // video result. Otherwise MAYA can click the query field after
-            // seeing "Arijit Singh" there and never open a video.
-            val isSearchInput = isInsideSearchInput(node)
-            if (label.isNotBlank() && node.isVisibleToUser && !isSearchInput) {
-                val score = tokens.count { token -> label.contains(token) }
-                // For a multi-word request require at least 75% of its terms.
+            if (match != null) return
+
+            if (node.isVisibleToUser && node.isClickable &&
+                !isInsideSearchInput(node)
+            ) {
+                val (combined, textCount) = subtreeDetails(node)
+                val score = tokens.count { token -> combined.contains(token) }
                 val required = if (tokens.size == 1) 1 else
                     kotlin.math.ceil(tokens.size * 0.75).toInt()
-                if (score >= required && score > bestScore) {
-                    best?.recycle()
-                    best = AccessibilityNodeInfo.obtain(node)
-                    bestScore = score
+                val viewId = node.viewIdResourceName.orEmpty().lowercase(Locale.ROOT)
+                val videoId = viewId.contains("video") ||
+                    viewId.contains("result") ||
+                    viewId.contains("compact")
+                val hasVideoMetadata = listOf(
+                    "views", "view ", "ago", "subscribers", "लाख व्यू",
+                    "हजार व्यू", "व्यू", "दिन पहले", "घंटे पहले",
+                    "मिनट पहले", "साल पहले"
+                ).any { combined.contains(normalize(it)) }
+
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                val area = bounds.width().toLong().coerceAtLeast(0) *
+                    bounds.height().toLong().coerceAtLeast(0)
+                val plausibleCardSize = area > 0L &&
+                    (screenArea <= 0L || area < screenArea * 85L / 100L)
+
+                // A video card normally exposes its title plus channel and/or
+                // view/date metadata. This avoids clicking the search bar,
+                // artist suggestion chips, or the toolbar's text label.
+                if (score >= required && plausibleCardSize &&
+                    (videoId || hasVideoMetadata || textCount >= 2)
+                ) {
+                    match = AccessibilityNodeInfo.obtain(node)
+                    return
                 }
             }
 
@@ -330,11 +397,84 @@ class MayaAccessibilityService : AccessibilityService() {
                 val child = node.getChild(index) ?: continue
                 visit(child)
                 child.recycle()
+                if (match != null) return
             }
         }
 
         visit(root)
-        return best
+        if (match == null) {
+            Log.d("MAYA_YOUTUBE", "No matching clickable video card found yet")
+        }
+        return match
+    }
+
+    private fun scheduleYouTubePlaybackCheck() {
+        mainHandler.postDelayed({
+            if (MayaMediaEngine.ensureYouTubePlayback(this)) {
+                Log.i("MAYA_YOUTUBE", "YouTube playback confirmed/requested via media session")
+            } else {
+                clickVisibleYouTubePlayButton()
+            }
+        }, 1800L)
+    }
+
+    private fun clickVisibleYouTubePlayButton() {
+        val root = rootInActiveWindow ?: return
+        try {
+            val labels = setOf(
+                "play", "play video", "चलाएं", "चलाएँ", "वीडियो चलाएं",
+                "वीडियो चलाएँ", "चलाओ"
+            )
+            var button: AccessibilityNodeInfo? = null
+
+            fun visit(node: AccessibilityNodeInfo) {
+                if (button != null) return
+                val className = node.className?.toString().orEmpty()
+                val description = normalize(node.contentDescription?.toString().orEmpty())
+                val text = normalize(node.text?.toString().orEmpty())
+                val exact = description in labels || text in labels ||
+                    description.startsWith("play video") ||
+                    text.startsWith("play video")
+                if (node.isVisibleToUser && !node.isEditable && exact &&
+                    (className.contains("Button", true) ||
+                        className.contains("ImageView", true) ||
+                        className.contains("View", true))
+                ) {
+                    var candidate: AccessibilityNodeInfo? =
+                        AccessibilityNodeInfo.obtain(node)
+                    var depth = 0
+                    while (candidate != null && !candidate.isClickable &&
+                        depth < MAX_CLICK_PARENT_DEPTH
+                    ) {
+                        val parent = candidate.parent
+                        candidate.recycle()
+                        candidate = parent
+                        depth++
+                    }
+                    if (candidate?.isClickable == true) {
+                        button = AccessibilityNodeInfo.obtain(candidate)
+                    }
+                    candidate?.recycle()
+                    if (button != null) return
+                }
+                for (index in 0 until node.childCount) {
+                    val child = node.getChild(index) ?: continue
+                    visit(child)
+                    child.recycle()
+                    if (button != null) return
+                }
+            }
+
+            visit(root)
+            val target = button ?: return
+            val clicked = target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            Log.i("MAYA_YOUTUBE", "Fallback Play button click result: $clicked")
+            target.recycle()
+        } catch (error: Exception) {
+            Log.w("MAYA_YOUTUBE", "Fallback YouTube Play click failed", error)
+        } finally {
+            root.recycle()
+        }
     }
 
     private fun isInsideSearchInput(node: AccessibilityNodeInfo): Boolean {
