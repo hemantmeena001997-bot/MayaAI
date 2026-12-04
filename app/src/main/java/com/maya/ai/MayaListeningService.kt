@@ -218,46 +218,53 @@ class MayaListeningService : Service() {
 
     private fun initializeSpeaker() {
         speaker = TextToSpeech(this) { status ->
+            try {
+                if (status == TextToSpeech.SUCCESS && !serviceStopping) {
+                    speaker?.setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    )
+                    val result = speaker?.setLanguage(Locale("hi", "IN"))
+                    ttsReady = result != null && result >= TextToSpeech.LANG_AVAILABLE
 
-            if (status == TextToSpeech.SUCCESS) {
-                speaker?.setAudioAttributes(
-    AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ASSISTANT)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-        .build()
-)
-                val result = speaker?.setLanguage(Locale("hi", "IN"))
+                    speaker?.setOnUtteranceProgressListener(
+                        object : UtteranceProgressListener() {
+                            override fun onStart(utteranceId: String?) {}
 
-                ttsReady = result != null && result >= TextToSpeech.LANG_AVAILABLE
+                            override fun onDone(utteranceId: String?) {
+                                mainHandler.post {
+                                    if (!serviceStopping) playSynthesizedReply()
+                                }
+                            }
 
-                speaker?.setOnUtteranceProgressListener(
-                    object : UtteranceProgressListener() {
-
-                        override fun onStart(utteranceId: String?) {}
-
-                        override fun onDone(utteranceId: String?) {
-                            mainHandler.post {
-                                if (!serviceStopping) {
-                                    playSynthesizedReply()
+                            override fun onError(utteranceId: String?) {
+                                mainHandler.post {
+                                    speechFile?.delete()
+                                    speechFile = null
+                                    finishSpeechPlayback()
                                 }
                             }
                         }
+                    )
 
-                        override fun onError(utteranceId: String?) {
-                            mainHandler.post {
-                                speechFile?.delete()
-                                speechFile = null
-                                finishSpeechPlayback()
-                            }
-                        }
+                    if (ttsReady && pendingSpeech != null) {
+                        val reply = pendingSpeech!!
+                        pendingSpeech = null
+                        speakReply(reply)
+                    } else if (!ttsReady) {
+                        publishToApp("Hindi Text-to-Speech उपलब्ध नहीं है। Voice सुनना फिर भी जारी रहेगा।")
                     }
-                )
-
-                if (ttsReady && pendingSpeech != null) {
-                    val reply = pendingSpeech!!
-                    pendingSpeech = null
-                    speakReply(reply)
+                } else {
+                    ttsReady = false
+                    Log.e("MAYA_VOICE", "Android TextToSpeech initialization status=$status")
+                    publishToApp("फोन का Text-to-Speech शुरू नहीं हो सका।")
                 }
+            } catch (error: Throwable) {
+                ttsReady = false
+                Log.e("MAYA_VOICE", "Text-to-speech callback failed safely", error)
+                publishToApp("MAYA की बोलने वाली आवाज़ शुरू नहीं हो सकी: ${error.javaClass.simpleName}")
             }
         }
     }
