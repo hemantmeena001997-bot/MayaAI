@@ -139,6 +139,46 @@ class MayaAccessibilityService : AccessibilityService() {
         return match
     }
 
+    /**
+     * Find YouTube's actual search action, not the editable search field or
+     * its surrounding search-box row. Those can also expose the label
+     * "Search" and clicking them only reopens the keyboard.
+     */
+    private fun findYouTubeSearchButton(
+        root: AccessibilityNodeInfo
+    ): AccessibilityNodeInfo? {
+        var match: AccessibilityNodeInfo? = null
+        val labels = setOf("search", "खोज", "खोजें", "खोजिए")
+
+        fun visit(node: AccessibilityNodeInfo) {
+            if (match != null) return
+
+            val className = node.className?.toString().orEmpty()
+            val description = normalize(node.contentDescription?.toString().orEmpty())
+            val text = normalize(node.text?.toString().orEmpty())
+            val exactLabel = description in labels || text in labels
+            val buttonLike = className.contains("Button", ignoreCase = true) ||
+                className.contains("ImageView", ignoreCase = true)
+            if (node.isVisibleToUser && !node.isEditable &&
+                !className.contains("EditText", ignoreCase = true) &&
+                node.isClickable && exactLabel && buttonLike
+            ) {
+                match = AccessibilityNodeInfo.obtain(node)
+                return
+            }
+
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child)
+                child.recycle()
+                if (match != null) return
+            }
+        }
+
+        visit(root)
+        return match
+    }
+
     private fun selectMatchingYouTubeResult() {
         val query = pendingYouTubeQuery?.trim().orEmpty()
         if (query.isBlank()) return
@@ -228,11 +268,7 @@ class MayaAccessibilityService : AccessibilityService() {
         field.recycle()
 
         // Use YouTube's visible Search button instead of an unsupported IME action.
-        val searchButton = findActionNode(
-            root,
-            listOf("search", "खोजें", "खोज"),
-            "search"
-        ) ?: return false
+        val searchButton = findYouTubeSearchButton(root) ?: return false
 
         var clickable: AccessibilityNodeInfo? = searchButton
         var depth = 0
