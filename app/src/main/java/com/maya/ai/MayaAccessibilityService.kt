@@ -412,8 +412,10 @@ class MayaAccessibilityService : AccessibilityService() {
                     bounds.height().toLong().coerceAtLeast(0)
                 val plausibleCardSize = area > 0L &&
                     (screenArea <= 0L || area < screenArea * 85L / 100L)
-                val searchContainer = viewId.contains("search") ||
-                    viewId.contains("toolbar")
+                val searchContainer = viewId.contains("toolbar") ||
+                    (viewId.contains("search") &&
+                        !viewId.contains("result") &&
+                        !viewId.contains("video"))
 
                 // Do not click a clickable search row that contains the
                 // editable query. A video card should expose its title plus
