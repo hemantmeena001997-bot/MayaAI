@@ -1377,49 +1377,61 @@ c.contains("आवाज कम") -> {
 
         // Do Not Disturb
         c.contains("do not disturb") ||
-c.contains("d n d") ||
-c.contains("डीएनडी") ||
-c.contains("डीनडी") ||
-c.contains("डू नॉट डिस्टर्ब") ||
-c.contains("परेशान न करें") -> {
+        c.contains("dnd") ||
+        c.contains("d n d") ||
+        c.contains("डीएनडी") ||
+        c.contains("डीनडी") ||
+        c.contains("डू नॉट डिस्टर्ब") ||
+        c.contains("परेशान न करें") -> {
             val manager = getSystemService(
                 android.content.Context.NOTIFICATION_SERVICE
             ) as android.app.NotificationManager
 
             if (!manager.isNotificationPolicyAccessGranted) {
-    try {
-        val intent = Intent(
-            android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS
-        )
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(intent)
-        speakReply("Do Not Disturb की अनुमति चालू कीजिए।")
-    } catch (e: Exception) {
-    Log.e("MAYA_DND", "DND Settings Error", e)
-    speakReply("DND Error: ${e.javaClass.simpleName}")
-    }
-  } else {
-    try {
-        val turnOff =
-            c.contains("बंद") || c.contains("off")
+                try {
+                    val intent = Intent(
+                        android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS
+                    )
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    speakReply("Do Not Disturb की अनुमति चालू कीजिए।")
+                } catch (e: Exception) {
+                    Log.e("MAYA_DND", "DND Settings Error", e)
+                    speakReply("DND Error: ${e.javaClass.simpleName}")
+                }
+            } else {
+                try {
+                    val turnOff =
+                        c.contains("बंद") ||
+                        Regex("""\\b(off|disable|stop)\\b""").containsMatchIn(c)
 
-        manager.setInterruptionFilter(
-            if (turnOff)
-                android.app.NotificationManager.INTERRUPTION_FILTER_ALL
-            else
-                android.app.NotificationManager.INTERRUPTION_FILTER_NONE
-        )
+                    manager.setInterruptionFilter(
+                        if (turnOff)
+                            android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+                        else
+                            android.app.NotificationManager.INTERRUPTION_FILTER_NONE
+                    )
 
-        speakReply(
-            if (turnOff) "Do Not Disturb बंद कर दिया।"
-            else "Do Not Disturb चालू कर दिया।"
-        )
-    } catch (e: Exception) {
-        Log.e("MAYA_DND", "DND Change Error", e)
-        speakReply("DND Error: ${e.javaClass.simpleName}")
-    }
+                    val isOff =
+                        manager.currentInterruptionFilter ==
+                            android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+
+                    Log.i(
+                        "MAYA_DND",
+                        "Command='$c', requestedOff=$turnOff, currentFilter=${manager.currentInterruptionFilter}"
+                    )
+
+                    speakReply(
+                        if (turnOff && isOff) "Do Not Disturb बंद कर दिया।"
+                        else if (!turnOff && !isOff) "Do Not Disturb चालू कर दिया।"
+                        else "DND की setting बदलने की कोशिश की, लेकिन फोन ने बदलाव की पुष्टि नहीं की।"
+                    )
+                } catch (e: Exception) {
+                    Log.e("MAYA_DND", "DND Change Error", e)
+                    speakReply("DND Error: ${e.javaClass.simpleName}")
+                }
             }
-}
+        }
 
         // Display
         c.contains("display") ||
