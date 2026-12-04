@@ -211,7 +211,13 @@ class MayaAccessibilityService : AccessibilityService() {
                 .distinct()
             if (tokens.isEmpty()) return
 
-            if (submitYouTubeSearchIfNeeded(root, tokens)) return
+            if (!pendingYouTubeSearchSubmitted) {
+                if (submitYouTubeSearchIfNeeded(root, tokens)) return
+                // Never treat the prefilled search box or its toolbar as a
+                // result. Wait until Android accepts the Search/IME action.
+                Log.d("MAYA_YOUTUBE", "Waiting for YouTube search submission")
+                return
+            }
 
             val match = findBestMatchingNode(root, tokens) ?: return
             var clickable: AccessibilityNodeInfo? = match
@@ -332,11 +338,15 @@ class MayaAccessibilityService : AccessibilityService() {
         val screenArea = resources.displayMetrics.widthPixels.toLong() *
             resources.displayMetrics.heightPixels.toLong()
 
-        fun subtreeDetails(node: AccessibilityNodeInfo): Pair<String, Int> {
+        fun subtreeDetails(node: AccessibilityNodeInfo): Triple<String, Int, Boolean> {
             val pieces = mutableListOf<String>()
             var count = 0
+            var containsEditable = false
             fun collect(current: AccessibilityNodeInfo, depth: Int) {
                 if (depth > 7) return
+                if (current.isEditable ||
+                    current.className?.toString()?.contains("EditText", true) == true
+                ) containsEditable = true
                 val value = listOfNotNull(
                     current.text?.toString(),
                     current.contentDescription?.toString()
@@ -352,7 +362,7 @@ class MayaAccessibilityService : AccessibilityService() {
                 }
             }
             collect(node, 0)
-            return normalize(pieces.joinToString(" ")) to count
+            return Triple(normalize(pieces.joinToString(" ")), count, containsEditable)
         }
 
         fun visit(node: AccessibilityNodeInfo) {
@@ -361,7 +371,7 @@ class MayaAccessibilityService : AccessibilityService() {
             if (node.isVisibleToUser && node.isClickable &&
                 !isInsideSearchInput(node)
             ) {
-                val (combined, textCount) = subtreeDetails(node)
+                val (combined, textCount, containsEditable) = subtreeDetails(node)
                 val score = tokens.count { token -> combined.contains(token) }
                 val required = if (tokens.size == 1) 1 else
                     kotlin.math.ceil(tokens.size * 0.75).toInt()
@@ -381,11 +391,14 @@ class MayaAccessibilityService : AccessibilityService() {
                     bounds.height().toLong().coerceAtLeast(0)
                 val plausibleCardSize = area > 0L &&
                     (screenArea <= 0L || area < screenArea * 85L / 100L)
+                val searchContainer = viewId.contains("search") ||
+                    viewId.contains("toolbar")
 
-                // A video card normally exposes its title plus channel and/or
-                // view/date metadata. This avoids clicking the search bar,
-                // artist suggestion chips, or the toolbar's text label.
+                // Do not click a clickable search row that contains the
+                // editable query. A video card should expose its title plus
+                // channel/metadata or a YouTube video-result resource ID.
                 if (score >= required && plausibleCardSize &&
+                    !containsEditable && !searchContainer &&
                     (videoId || hasVideoMetadata || textCount >= 2)
                 ) {
                     match = AccessibilityNodeInfo.obtain(node)
