@@ -36,9 +36,9 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import com.k2fsa.sherpa.onnx.KeywordSpotter
 import com.k2fsa.sherpa.onnx.KeywordSpotterConfig
+import com.k2fsa.sherpa.onnx.OnlineModelConfig
+import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.getFeatureConfig
-import com.k2fsa.sherpa.onnx.getKwsModelConfig
-import com.k2fsa.sherpa.onnx.getKeywordsFile
 
 class MayaListeningService : Service() {
 
@@ -334,13 +334,37 @@ class MayaListeningService : Service() {
             try {
                 Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
                 updateNotification("Wake Word मॉडल की configuration तैयार हो रही है...")
-                val modelConfig = getKwsModelConfig(1)
-                    ?: throw Exception("KWS मॉडल नहीं मिला")
+                // Use the exact model paths bundled in app/src/main/assets/gigaspeech-model.
+                // Sherpa's sample helper getKwsModelConfig(1) points to a different
+                // upstream folder name and non-INT8 filenames, which are not in this APK.
+                val modelDir = "gigaspeech-model"
+                val encoderPath = "$modelDir/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+                val decoderPath = "$modelDir/decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+                val joinerPath = "$modelDir/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+                val tokensPath = "$modelDir/tokens.txt"
+                val keywordsPath = "$modelDir/keywords.txt"
+
+                // Fail safely with a useful message if any packaged asset is missing.
+                listOf(encoderPath, decoderPath, joinerPath, tokensPath, keywordsPath).forEach { assetPath ->
+                    assets.open(assetPath).use { }
+                }
+
+                val modelConfig = OnlineModelConfig(
+                    transducer = OnlineTransducerModelConfig(
+                        encoder = encoderPath,
+                        decoder = decoderPath,
+                        joiner = joinerPath
+                    ),
+                    tokens = tokensPath,
+                    modelType = "zipformer2",
+                    provider = "cpu",
+                    numThreads = 2
+                )
 
                 val config = KeywordSpotterConfig(
                     featConfig = getFeatureConfig(16000, 80),
                     modelConfig = modelConfig,
-                    keywordsFile = getKeywordsFile(1),
+                    keywordsFile = keywordsPath,
                     keywordsScore = 1.5f,
                     keywordsThreshold = 0.15f
                 )
