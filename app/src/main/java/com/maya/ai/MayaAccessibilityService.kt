@@ -3,7 +3,6 @@ package com.maya.ai
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -195,7 +194,7 @@ class MayaAccessibilityService : AccessibilityService() {
         root: AccessibilityNodeInfo,
         tokens: List<String>
     ): Boolean {
-        if (pendingYouTubeSearchSubmitted || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+        if (pendingYouTubeSearchSubmitted) {
             return false
         }
 
@@ -226,18 +225,38 @@ class MayaAccessibilityService : AccessibilityService() {
 
         visit(root)
         val field = searchField ?: return false
+        field.recycle()
+
+        // Use YouTube's visible Search button instead of an unsupported IME action.
+        val searchButton = findActionNode(
+            root,
+            listOf("search", "खोजें", "खोज"),
+            "search"
+        ) ?: return false
+
+        var clickable: AccessibilityNodeInfo? = searchButton
+        var depth = 0
+        while (clickable != null && !clickable.isClickable && depth < MAX_CLICK_PARENT_DEPTH) {
+            val parent = clickable.parent
+            if (clickable !== searchButton) clickable.recycle()
+            clickable = parent
+            depth++
+        }
+
         val submitted = try {
-            field.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)
+            clickable?.isClickable == true &&
+                clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         } catch (error: Exception) {
-            Log.w("MAYA_YOUTUBE", "Could not submit the prefilled YouTube search", error)
+            Log.w("MAYA_YOUTUBE", "Could not click YouTube's Search button", error)
             false
         } finally {
-            field.recycle()
+            if (clickable !== searchButton) clickable?.recycle()
+            searchButton.recycle()
         }
 
         if (submitted) {
             pendingYouTubeSearchSubmitted = true
-            Log.i("MAYA_YOUTUBE", "Submitted the prefilled YouTube search")
+            Log.i("MAYA_YOUTUBE", "Clicked YouTube's Search button")
             mainHandler.postDelayed({ scheduleYouTubeResultScan() }, 900L)
         }
         return submitted
