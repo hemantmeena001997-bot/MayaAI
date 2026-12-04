@@ -178,15 +178,39 @@ class MayaListeningService : Service() {
             return START_NOT_STICKY
         }
 
-        acquireListeningWakeLock()
-        publishToApp("MAYA Voice Service foreground में चालू है।")
-        if (!speakerInitializationStarted) {
-            speakerInitializationStarted = true
-            initializeSpeaker()
-        }
+        // Keep a failure in optional voice initialization from terminating the
+        // Android app process. The foreground service reports the exact stage
+        // and shuts itself down cleanly while the main MAYA screen stays open.
+        try {
+            acquireListeningWakeLock()
+            publishToApp("MAYA Voice Service foreground में चालू है।")
 
-        if (!wakeListening && audioThread?.isAlive != true) {
-            startWakeWordListening()
+            if (!speakerInitializationStarted) {
+                speakerInitializationStarted = true
+                try {
+                    initializeSpeaker()
+                } catch (error: Throwable) {
+                    speakerInitializationStarted = false
+                    Log.e("MAYA_VOICE", "Text-to-speech initialization failed", error)
+                    publishToApp("MAYA की आवाज़ शुरू नहीं हो सकी: ${error.javaClass.simpleName}")
+                }
+            }
+
+            if (!wakeListening && audioThread?.isAlive != true) {
+                startWakeWordListening()
+            }
+        } catch (error: Throwable) {
+            Log.e("MAYA_VOICE", "Voice service startup failed safely", error)
+            publishToApp("MAYA Voice शुरू नहीं हो सकी: ${error.javaClass.simpleName} — ${error.message ?: "कारण उपलब्ध नहीं"}")
+            wakeListening = false
+            releaseListeningWakeLock()
+            try {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } catch (cleanupError: Throwable) {
+                Log.w("MAYA_VOICE", "Foreground cleanup failed", cleanupError)
+            }
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
 
         return START_STICKY
