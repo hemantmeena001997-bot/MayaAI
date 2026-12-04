@@ -1403,7 +1403,9 @@ c.contains("आवाज कम") -> {
                 try {
                     val turnOff =
                         c.contains("बंद") ||
-                        Regex("""\\b(off|disable|stop)\\b""").containsMatchIn(c)
+                        c.contains("off") ||
+                        c.contains("disable") ||
+                        c.contains("stop")
 
                     manager.setInterruptionFilter(
                         if (turnOff)
