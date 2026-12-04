@@ -174,7 +174,7 @@ class MayaAccessibilityService : AccessibilityService() {
 
             val bounds = Rect()
             node.getBoundsInScreen(bounds)
-            if (bounds.isEmpty) return false
+            if (bounds.isEmpty()) return false
             val x = bounds.exactCenterX()
             val y = bounds.exactCenterY()
             val path = Path().apply { moveTo(x, y) }
