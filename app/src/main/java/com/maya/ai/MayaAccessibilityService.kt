@@ -211,16 +211,25 @@ class MayaAccessibilityService : AccessibilityService() {
                 .distinct()
             if (tokens.isEmpty()) return
 
+            var match: AccessibilityNodeInfo? = null
             if (!pendingYouTubeSearchSubmitted) {
                 if (submitYouTubeSearchIfNeeded(root, tokens)) return
-                // Never treat the prefilled search box or its toolbar as a
-                // result. Wait until Android accepts the Search/IME action.
-                Log.d("MAYA_YOUTUBE", "Waiting for YouTube search submission")
-                return
+
+                // If YouTube already opened a results page, accept it only
+                // when a real clickable video card is present. Otherwise wait
+                // for Search submission; never click the editable search row.
+                match = findBestMatchingNode(root, tokens)
+                if (match == null) {
+                    Log.d("MAYA_YOUTUBE", "Waiting for YouTube search submission/results")
+                    return
+                }
+                pendingYouTubeSearchSubmitted = true
+                Log.i("MAYA_YOUTUBE", "Detected YouTube results already loaded")
             }
 
-            val match = findBestMatchingNode(root, tokens) ?: return
-            var clickable: AccessibilityNodeInfo? = match
+            if (match == null) match = findBestMatchingNode(root, tokens)
+            val resultNode = match ?: return
+            var clickable: AccessibilityNodeInfo? = resultNode
             var depth = 0
             while (clickable != null && !clickable.isClickable && depth < MAX_CLICK_PARENT_DEPTH) {
                 val parent = clickable.parent
