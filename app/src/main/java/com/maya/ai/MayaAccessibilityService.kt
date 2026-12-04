@@ -146,6 +146,48 @@ class MayaAccessibilityService : AccessibilityService() {
      * its surrounding search-box row. Those can also expose the label
      * "Search" and clicking them only reopens the keyboard.
      */
+    /**
+     * Try the accessibility click first, then a clickable ancestor, and
+     * finally a real tap on the original labelled element's screen bounds.
+     */
+    private fun performNodeClick(node: AccessibilityNodeInfo): Boolean {
+        try {
+            if (node.isClickable &&
+                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            ) return true
+
+            var current: AccessibilityNodeInfo? = node.parent
+            var depth = 0
+            while (current != null && depth < MAX_CLICK_PARENT_DEPTH) {
+                if (current.isClickable &&
+                    current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                ) {
+                    current.recycle()
+                    return true
+                }
+                val parent = current.parent
+                current.recycle()
+                current = parent
+                depth++
+            }
+            current?.recycle()
+
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            if (bounds.isEmpty) return false
+            val x = bounds.exactCenterX()
+            val y = bounds.exactCenterY()
+            val path = Path().apply { moveTo(x, y) }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 90L))
+                .build()
+            return dispatchGesture(gesture, null, null)
+        } catch (error: Exception) {
+            Log.w("MAYA_YOUTUBE", "Accessibility click/tap failed", error)
+            return false
+        }
+    }
+
     private fun findYouTubeSearchButton(
         root: AccessibilityNodeInfo
     ): AccessibilityNodeInfo? {
@@ -167,24 +209,10 @@ class MayaAccessibilityService : AccessibilityService() {
                 !className.contains("EditText", ignoreCase = true) &&
                 exactLabel && buttonLike
             ) {
-                // The icon/text node is often not clickable itself; YouTube
-                // puts the click action on one of its parent containers.
-                var candidate: AccessibilityNodeInfo? =
-                    AccessibilityNodeInfo.obtain(node)
-                var depth = 0
-                while (candidate != null && !candidate.isClickable &&
-                    depth < MAX_CLICK_PARENT_DEPTH
-                ) {
-                    val parent = candidate.parent
-                    candidate.recycle()
-                    candidate = parent
-                    depth++
-                }
-                if (candidate?.isClickable == true) {
-                    match = AccessibilityNodeInfo.obtain(candidate)
-                }
-                candidate?.recycle()
-                if (match != null) return
+                // Keep the icon node itself so a gesture fallback taps its
+                // actual bounds if the parent click action is unavailable.
+                match = AccessibilityNodeInfo.obtain(node)
+                return
             }
 
             for (index in 0 until node.childCount) {
@@ -229,31 +257,18 @@ class MayaAccessibilityService : AccessibilityService() {
 
             if (match == null) match = findBestMatchingNode(root, tokens)
             val resultNode = match ?: return
-            var clickable: AccessibilityNodeInfo? = resultNode
-            var depth = 0
-            while (clickable != null && !clickable.isClickable && depth < MAX_CLICK_PARENT_DEPTH) {
-                val parent = clickable.parent
-                clickable.recycle()
-                clickable = parent
-                depth++
-            }
-
-            if (clickable?.isClickable == true) {
-                val clicked = clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                if (clicked) {
-                    // Clear only after Android accepted the click. If the click
-                    // fails, a later content event can retry instead of losing it.
-                    pendingYouTubeQuery = null
-                    pendingYouTubeSearchSubmitted = false
-                    Log.i("MAYA_YOUTUBE", "Clicked first matching YouTube video card: $query")
-                    scheduleYouTubePlaybackCheck()
-                } else {
-                    Log.w("MAYA_YOUTUBE", "Matching result was found but its click was rejected")
-                }
+            val clicked = performNodeClick(resultNode)
+            if (clicked) {
+                // Clear only after Android accepted the click/tap. If it fails,
+                // a later content event can retry instead of losing the query.
+                pendingYouTubeQuery = null
+                pendingYouTubeSearchSubmitted = false
+                Log.i("MAYA_YOUTUBE", "Opened first matching YouTube video card: $query")
+                scheduleYouTubePlaybackCheck()
             } else {
-                Log.d("MAYA_YOUTUBE", "Matching text found; waiting for a clickable result card")
+                Log.w("MAYA_YOUTUBE", "Matching video card click/tap was rejected")
             }
-            clickable?.recycle()
+            resultNode.recycle()
         } catch (error: Exception) {
             Log.w("MAYA_YOUTUBE", "YouTube result selection failed", error)
         } finally {
@@ -321,10 +336,7 @@ class MayaAccessibilityService : AccessibilityService() {
 
         val searchButton = findYouTubeSearchButton(root) ?: return false
         val submitted = try {
-            searchButton.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        } catch (error: Exception) {
-            Log.w("MAYA_YOUTUBE", "Could not click YouTube Search button", error)
-            false
+            performNodeClick(searchButton)
         } finally {
             searchButton.recycle()
         }
@@ -489,8 +501,8 @@ class MayaAccessibilityService : AccessibilityService() {
 
             visit(root)
             val target = button ?: return
-            val clicked = target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            Log.i("MAYA_YOUTUBE", "Fallback Play button click result: $clicked")
+            val clicked = performNodeClick(target)
+            Log.i("MAYA_YOUTUBE", "Fallback Play button click/tap result: $clicked")
             target.recycle()
         } catch (error: Exception) {
             Log.w("MAYA_YOUTUBE", "Fallback YouTube Play click failed", error)
