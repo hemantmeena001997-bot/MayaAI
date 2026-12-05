@@ -419,8 +419,15 @@ class MayaAccessibilityService : AccessibilityService() {
                     bounds.height().toLong().coerceAtLeast(0L)
                 val plausible = area > 0L &&
                     (screenArea <= 0L || area < screenArea * 92L / 100L)
-                val required = if (tokens.size == 1) 1 else
-                    kotlin.math.ceil(tokens.size * 0.5).toInt()
+                // For short devotional/title searches, every requested word must
+                // appear in the same video card. A 50% threshold allowed a generic
+                // Krishna video OR an unrelated bhajan to be selected for
+                // "Krishna bhajan". Longer natural-language queries allow one
+                // less-critical word to be absent, but still require 75% coverage.
+                val required = when {
+                    tokens.size <= 3 -> tokens.size
+                    else -> kotlin.math.ceil(tokens.size * 0.75).toInt()
+                }
 
                 if (score >= required && plausible && !containsEditable &&
                     !searchContainer && !channelCard && !playlistOrMix &&
