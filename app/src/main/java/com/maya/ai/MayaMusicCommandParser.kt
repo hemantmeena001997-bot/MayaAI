@@ -125,6 +125,8 @@ internal object MayaMusicCommandParser {
             .filter { it.length >= 2 && it !in autoplayStopWords }
             .distinct()
 
+    // Devanagari vowel signs are Unicode combining marks, not letters.
+    // Include marks so words such as "गाना" and "चलाओ" stay intact.
     private fun tokenize(value: String): List<String> =
-        Regex("[\\p{L}\\p{N}]+").findAll(value).map { it.value }.toList()
+        Regex("[\\p{L}\\p{M}\\p{N}]+").findAll(value).map { it.value }.toList()
 }
