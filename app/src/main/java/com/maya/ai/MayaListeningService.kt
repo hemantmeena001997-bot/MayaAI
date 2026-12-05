@@ -2019,6 +2019,8 @@ private fun askMaya(question: String) {
         networkExecutor.execute {
 
             try {
+                val apiToken = MayaSecureStorage.getApiToken(this)
+                    ?: throw Exception("पहले MAYA में Cloudflare API token सेव करें")
                 val connection =
                     URL(workerUrl).openConnection() as HttpURLConnection
 
@@ -2034,6 +2036,7 @@ private fun askMaya(question: String) {
                         "Content-Type",
                         "application/json"
                     )
+                    connection.setRequestProperty("Authorization", "Bearer $apiToken")
 
                     val body = JSONObject()
             .put("message", question)

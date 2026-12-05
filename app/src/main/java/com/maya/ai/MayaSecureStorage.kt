@@ -17,6 +17,7 @@ object MayaSecureStorage {
     private const val KEY_ALIAS = "maya_local_data_aes_v1"
     private const val PREFS = "maya_secure_data"
     private const val VALUE_KEY = "last_reply_v1"
+    private const val API_TOKEN_KEY = "worker_api_token_v1"
     private const val LEGACY_PREFS = "maya_data"
     private const val LEGACY_KEY = "last_reply"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -69,6 +70,41 @@ object MayaSecureStorage {
             legacy.edit().remove(LEGACY_KEY).apply()
         }
         return oldValue
+    }
+
+
+    @Synchronized
+    fun saveApiToken(context: Context, value: String): Boolean {
+        if (value.isBlank() || value.length > 512) return false
+        return try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+            val encrypted = cipher.doFinal(value.trim().toByteArray(StandardCharsets.UTF_8))
+            val payload = cipher.iv + encrypted
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(API_TOKEN_KEY, Base64.encodeToString(payload, Base64.NO_WRAP))
+                .commit()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @Synchronized
+    fun getApiToken(context: Context): String? {
+        return try {
+            val encoded = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(API_TOKEN_KEY, null) ?: return null
+            val payload = Base64.decode(encoded, Base64.NO_WRAP)
+            if (payload.size <= IV_LENGTH) return null
+            val iv = payload.copyOfRange(0, IV_LENGTH)
+            val ciphertext = payload.copyOfRange(IV_LENGTH, payload.size)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_LENGTH_BITS, iv))
+            String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8).takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun getOrCreateKey(): SecretKey {

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private val messageState = mutableStateOf(
         "नमस्ते! मैं MAYA हूँ। कुछ भी पूछिए।"
     )
+    private val apiTokenConfiguredState = mutableStateOf(false)
 
     private var receiverRegistered = false
     private var voiceStartupRequested = false
@@ -162,6 +164,7 @@ messageState.value =
     // Do not restore an old reply into the startup/permission status area.
     // A stale "Microphone permission is required" message can hide the live state.
     messageState.value = "MAYA तैयार है। माइक्रोफोन की स्थिति जाँची जा रही है..."
+    apiTokenConfiguredState.value = !MayaSecureStorage.getApiToken(this).isNullOrBlank()
     val savedReply = MayaSecureStorage.getLastReply(this)
     if (!savedReply.isNullOrBlank()) {
         Log.d("MAYA_STARTUP", "A saved MAYA reply exists; live startup status takes precedence.")
@@ -170,6 +173,15 @@ messageState.value =
     setContent {
         MayaScreen(
             message = messageState.value,
+            apiTokenConfigured = apiTokenConfiguredState.value,
+            onSaveApiToken = { token ->
+                if (MayaSecureStorage.saveApiToken(this, token)) {
+                    apiTokenConfiguredState.value = true
+                    messageState.value = "Cloudflare API token सुरक्षित रूप से सेव हो गया।"
+                } else {
+                    messageState.value = "Token सेव नहीं हुआ। सही token डालकर दोबारा प्रयास करें।"
+                }
+            },
             onTalk = {
                 messageState.value = "TALK दबाया गया — MAYA microphone permission जाँच रही है..."
                 Log.i("MAYA_STARTUP", "Talk button pressed")
@@ -455,6 +467,8 @@ onDeviceInfo = {
 @Composable
 fun MayaScreen(
     message: String,
+    apiTokenConfigured: Boolean,
+    onSaveApiToken: (String) -> Unit,
     onTalk: () -> Unit,
     onSelectModel: () -> Unit,
     onAskOffline: (String) -> Unit,
@@ -466,6 +480,7 @@ fun MayaScreen(
     val purple = Color(0xFF7C4DFF)
     val blue = Color(0xFF2979FF)
     var offlineQuestion by remember { mutableStateOf("") }
+    var apiTokenInput by remember { mutableStateOf("") }
 
     Box(
         modifier = Modifier
@@ -624,6 +639,42 @@ Button(
                 colors = ButtonDefaults.buttonColors(containerColor = purple)
             ) {
                 Text("🏠 ENABLE HOME CONTROL")
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            Text(
+                "SECURE CLOUD CONNECTION",
+                color = Color.White,
+                fontSize = 13.sp
+            )
+            OutlinedTextField(
+                value = apiTokenInput,
+                onValueChange = { apiTokenInput = it },
+                label = { Text("Cloudflare API token") },
+                supportingText = {
+                    Text(
+                        if (apiTokenConfigured) "Token फोन में encrypted रूप से सेव है। बदलने के लिए नया token डालें।"
+                        else "Worker secret से मिला token यहाँ डालें।",
+                        color = Color.LightGray
+                    )
+                },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = {
+                    if (apiTokenInput.isNotBlank()) {
+                        onSaveApiToken(apiTokenInput.trim())
+                        apiTokenInput = ""
+                    }
+                },
+                enabled = apiTokenInput.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = purple)
+            ) {
+                Text("SAVE SECURE API TOKEN")
             }
 
             Spacer(Modifier.height(15.dp))
