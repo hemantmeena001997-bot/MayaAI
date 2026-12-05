@@ -30,10 +30,18 @@ class MayaHindiNormalizerTest {
     }
 
     @Test
+    fun repairsExplicitlySupportedHeartbrokenLofiSpeechAlias() {
+        assertEquals(
+            "हार्ट ब्रोकन लोफी",
+            MayaHindiNormalizer.repair("ह र ट ब र क ल फ")
+        )
+    }
+
+    @Test
     fun doesNotGuessUnknownSplitWords() {
         assertEquals(
-            "ह र ट ब र क ल फ",
-            MayaHindiNormalizer.repair("ह र ट ब र क ल फ")
+            "अ न ज ा न",
+            MayaHindiNormalizer.repair("अ न ज ा न")
         )
     }
 
