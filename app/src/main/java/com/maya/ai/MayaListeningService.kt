@@ -845,6 +845,16 @@ class MayaListeningService : Service() {
                                     command.startsWith("चलाओ ") ||
                                     command.contains("भजन") ||
                                     command.contains("bhajan") ||
+                                     command.contains("चालीसा") ||
+                                     command.contains("chalisa") ||
+                                     command.contains("आरती") ||
+                                     command.contains("aarti") ||
+                                     command.contains("कीर्तन") ||
+                                     command.contains("kirtan") ||
+                                     command.contains("मंत्र") ||
+                                     command.contains("mantra") ||
+                                     command.contains("भक्ति") ||
+                                     command.contains("devotional") ||
                                     (
                                         (command.contains("चलाओ") ||
                                          command.contains("बजाओ") ||
@@ -885,6 +895,16 @@ class MayaListeningService : Service() {
                                     command.contains("play") ||
                                     command.contains("भजन") ||
                                     command.contains("bhajan") ||
+                                     command.contains("चालीसा") ||
+                                     command.contains("chalisa") ||
+                                     command.contains("आरती") ||
+                                     command.contains("aarti") ||
+                                     command.contains("कीर्तन") ||
+                                     command.contains("kirtan") ||
+                                     command.contains("मंत्र") ||
+                                     command.contains("mantra") ||
+                                     command.contains("भक्ति") ||
+                                     command.contains("devotional") ||
                                     command.contains("song") ||
                                     command.contains("songs") ||
                                     command.contains("music") ||
