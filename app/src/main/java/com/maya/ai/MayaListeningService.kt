@@ -611,6 +611,49 @@ class MayaListeningService : Service() {
         return true
     }
 
+    /**
+     * Speech services may return several hypotheses. Prefer the candidate with
+     * intact Hindi word groups instead of blindly taking the first result.
+     * NFC normalization also joins canonically equivalent Devanagari sequences.
+     */
+    private fun chooseBestRecognitionResult(candidates: List<String>): String {
+        fun score(candidate: String): Int {
+            val normalized = java.text.Normalizer.normalize(
+                candidate.replace(Regex("[\\u200B-\\u200D\\uFEFF]"), ""),
+                java.text.Normalizer.Form.NFC
+            ).trim()
+            if (normalized.isBlank()) return Int.MIN_VALUE
+
+            val tokens = normalized.split(Regex("\\s+")).filter { it.isNotBlank() }
+            val devanagariTokens = tokens.filter { token ->
+                token.any { it in '\\u0900'..'\\u097F' }
+            }
+            val isolatedHindiTokens = devanagariTokens.count { token ->
+                token.count { it in '\\u0900'..'\\u097F' } <= 1
+            }
+            val intactHindiTokens = devanagariTokens.count { token ->
+                token.count { it in '\\u0900'..'\\u097F' } >= 3
+            }
+
+            // Strongly penalize character-by-character Hindi output such as
+            // "ह र ट ब र क ल फ", while preferring intact multi-letter words.
+            return (intactHindiTokens * 5) -
+                (isolatedHindiTokens * 4) +
+                minOf(tokens.size, 12) +
+                minOf(normalized.length / 12, 5)
+        }
+
+        val selected = candidates
+            .filter { it.isNotBlank() }
+            .maxByOrNull { score(it) }
+            ?: return ""
+
+        return java.text.Normalizer.normalize(
+            selected.replace(Regex("[\\u200B-\\u200D\\uFEFF]"), ""),
+            java.text.Normalizer.Form.NFC
+        ).trim()
+    }
+
     private fun startCommandListening() {
 
         if (serviceStopping) return
@@ -708,11 +751,13 @@ class MayaListeningService : Service() {
                     }
 
                     override fun onResults(results: android.os.Bundle?) {
-                        val words = results
+                        val candidates = results
                             ?.getStringArrayList(
                                 SpeechRecognizer.RESULTS_RECOGNITION
                             )
-                            ?.firstOrNull()
+                        val words = candidates?.let {
+                            chooseBestRecognitionResult(it)
+                        }
 
                         recognizer?.destroy()
                         recognizer = null
@@ -1179,9 +1224,17 @@ command.contains("होम स्क्रीन") -> {
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
                 )
+                // Hindi remains the default, but allow Android 14+ speech services
+                // to detect and switch language for mixed Hindi-English commands.
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+                    putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, true)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_MAX_SWITCHES, 2)
+                }
             }
 
             recognizer?.startListening(speechIntent)
