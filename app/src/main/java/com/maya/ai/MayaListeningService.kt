@@ -1973,15 +1973,12 @@ private fun searchAndPlayYouTube(query: String) {
         speakReply("कौन-सा गाना चलाना है?")
         return
     }
-
     updateNotification("MAYA YouTube पर गाना खोज रही है...")
-
     networkExecutor.execute {
         var connection: HttpURLConnection? = null
         try {
             val apiToken = MayaSecureStorage.getApiToken(this)
                 ?: throw Exception("MAYA का सुरक्षित Cloudflare token उपलब्ध नहीं है।")
-
             connection = URL(workerUrl).openConnection() as HttpURLConnection
             connection.requestMethod = "POST"
             connection.connectTimeout = 15000
@@ -1989,83 +1986,41 @@ private fun searchAndPlayYouTube(query: String) {
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
             connection.setRequestProperty("Authorization", "Bearer $apiToken")
-
-            val body = JSONObject()
-                .put("action", "youtubeSearch")
-                .put("query", cleanQuery)
-                .toString()
-
-            connection.outputStream.use {
-                it.write(body.toByteArray(Charsets.UTF_8))
-            }
+            val body = JSONObject().put("action", "youtubeSearch").put("query", cleanQuery).toString()
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
 
             val statusCode = connection.responseCode
-            val responseStream = if (statusCode in 200..299) {
-                connection.inputStream
-            } else {
-                connection.errorStream
-            }
-            val responseText = responseStream
-                ?.bufferedReader(Charsets.UTF_8)
-                ?.use { it.readText() }
+            val responseStream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
+            val responseText = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                 ?: throw Exception("YouTube Search से जवाब नहीं मिला।")
-
             val json = JSONObject(responseText)
             val videoId = json.optString("videoId").trim()
-            if (statusCode !in 200..299 ||
-                json.optString("status") != "success" ||
-                !videoId.matches(Regex("[A-Za-z0-9_-]{6,20}"))
-            ) {
-                val reason = json.optString(
-                    "message",
-                    "YouTube पर सही गाना नहीं मिला।"
-                )
-                throw Exception(reason)
+            if (statusCode !in 200..299 || json.optString("status") != "success" ||
+                !MayaYouTubePlayerActivity.isValidVideoId(videoId)) {
+                throw Exception(json.optString("message", "YouTube पर सही गाना नहीं मिला।"))
             }
 
-            val title = json.optString("title").ifBlank { cleanQuery }
-
+            val title = json.optString("title").ifBlank { cleanQuery }.take(180)
             mainHandler.post {
                 try {
-                    val watchUri = Uri.parse("https://www.youtube.com/watch")
-                        .buildUpon()
-                        .appendQueryParameter("v", videoId)
-                        .build()
-
-                    // Prefer YouTube's native video deep link so the app opens
-                    // directly in its player. Once its MediaSession is published,
-                    // attemptYouTubeAutoPlay() sends the Android PLAY transport command.
-                    val nativeYouTubeUri = Uri.parse("vnd.youtube:$videoId")
-                    val nativeIntent = Intent(Intent.ACTION_VIEW, nativeYouTubeUri).apply {
-                        setPackage("com.google.android.youtube")
+                    val playerIntent = Intent(this, MayaYouTubePlayerActivity::class.java).apply {
+                        putExtra(MayaYouTubePlayerActivity.EXTRA_VIDEO_ID, videoId)
+                        putExtra(MayaYouTubePlayerActivity.EXTRA_TITLE, title)
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
-
-                    try {
-                        startActivity(nativeIntent)
-                    } catch (nativeError: Exception) {
-                        Log.w("MAYA_YOUTUBE", "Native YouTube deep link unavailable; using watch URL", nativeError)
-                        val webIntent = Intent(Intent.ACTION_VIEW, watchUri).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        startActivity(webIntent)
-                    }
-
-                    speakReply("$title चला रही हूँ।")
-                    // YouTube can publish its MediaSession several seconds after
-                    // the watch activity opens. Retry and verify real playback.
-                    attemptYouTubeAutoPlay()
+                    startActivity(playerIntent)
+                    speakReply("$title MAYA Player में खोल रही हूँ।")
                 } catch (error: Exception) {
-                    Log.e("MAYA_YOUTUBE", "Could not open selected YouTube video", error)
+                    Log.e("MAYA_YOUTUBE", "Embedded player could not open", error)
                     val fallback = MayaMediaEngine.searchYouTube(this, cleanQuery)
-                    speakReply("गाना सीधे नहीं खुल पाया। ${fallback.message}")
+                    speakReply("MAYA Player नहीं खुल पाया। ${fallback.message}")
                 }
             }
         } catch (error: Exception) {
-            Log.w("MAYA_YOUTUBE", "YouTube autoplay search unavailable: ${error.message}")
+            Log.w("MAYA_YOUTUBE", "YouTube search unavailable: ${error.message}")
             mainHandler.post {
                 val fallback = MayaMediaEngine.searchYouTube(this, cleanQuery)
-                speakReply("अभी ऑटो-प्ले उपलब्ध नहीं है। ${fallback.message}")
+                speakReply("YouTube Search में समस्या आई। ${fallback.message}")
             }
         } finally {
             connection?.disconnect()

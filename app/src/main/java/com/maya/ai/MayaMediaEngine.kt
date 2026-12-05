@@ -54,6 +54,22 @@ object MayaMediaEngine {
     }
 
     fun control(context: Context, action: Action): Result {
+        if (MayaYouTubeWebPlayer.isActive()) {
+            if (action == Action.NEXT || action == Action.PREVIOUS) {
+                return Result(false, "अगला/पिछला गाना चलाने के लिए playlist उपलब्ध नहीं है।")
+            }
+            if (MayaYouTubeWebPlayer.control(action.name)) {
+                val message = when (action) {
+                    Action.PLAY -> "MAYA Player में गाना Play कर दिया।"
+                    Action.PAUSE -> "MAYA Player में गाना Pause कर दिया।"
+                    Action.STOP -> "MAYA Player में गाना Stop कर दिया।"
+                    Action.TOGGLE -> "MAYA Player का Playback बदल दिया।"
+                    else -> actionMessage(action)
+                }
+                return Result(true, message, "com.maya.ai")
+            }
+        }
+
         val sessions = controllers(context)
             ?: return Result(
                 false,
