@@ -626,13 +626,13 @@ class MayaListeningService : Service() {
 
             val tokens = normalized.split(Regex("\\s+")).filter { it.isNotBlank() }
             val devanagariTokens = tokens.filter { token ->
-                token.any { it in '\\u0900'..'\\u097F' }
+                token.any { it.code in 0x0900..0x097F }
             }
             val isolatedHindiTokens = devanagariTokens.count { token ->
-                token.count { it in '\\u0900'..'\\u097F' } <= 1
+                token.count { it.code in 0x0900..0x097F } <= 1
             }
             val intactHindiTokens = devanagariTokens.count { token ->
-                token.count { it in '\\u0900'..'\\u097F' } >= 3
+                token.count { it.code in 0x0900..0x097F } >= 3
             }
 
             // Strongly penalize character-by-character Hindi output such as
