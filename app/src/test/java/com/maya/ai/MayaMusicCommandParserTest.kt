@@ -28,6 +28,7 @@ class MayaMusicCommandParserTest {
     @Test
     fun genericPlaybackDoesNotBecomeAnUnrelatedSearch() {
         assertNull(MayaMusicCommandParser.extractSearchQuery("play music"))
+        assertNull(MayaMusicCommandParser.extractSearchQuery("गाना चलाओ"))
         assertTrue(MayaMusicCommandParser.isGenericMediaPlayCommand("गाना चलाओ"))
         assertFalse(MayaMusicCommandParser.isGenericMediaPlayCommand("Arijit Singh song play"))
     }
@@ -36,5 +37,12 @@ class MayaMusicCommandParserTest {
     fun autoplayRequiresDistinctiveWords() {
         assertTrue(MayaMusicCommandParser.targetTokens("popular Hindi bhajan").isEmpty())
         assertEquals(listOf("arijit", "singh"), MayaMusicCommandParser.targetTokens("arijit singh"))
+    }
+
+    @Test
+    fun repairsCommonFragmentedHindiSpeechWithoutJoiningOrdinaryWords() {
+        assertEquals("हनुमान भजन चलाओ", MayaHindiNormalizer.repair("ह नु मा न भ ज न च ला ओ"))
+        assertEquals("हार्ट ब्रोकन लोफी", MayaHindiNormalizer.repair("ह र ट ब र क ल फ"))
+        assertEquals("कृष्ण भजन चलाओ", MayaHindiNormalizer.repair("कृष्ण भजन चलाओ"))
     }
 }
