@@ -6,20 +6,28 @@ import java.util.Locale
 /**
  * Repairs speech-service output that separates Devanagari letters with spaces.
  * It only joins a run when the compact form can be segmented into known Hindi
- * words, so ordinary word boundaries are not guessed or discarded.
+ * words or a narrowly defined speech alias, avoiding guessed word boundaries.
  */
 internal object MayaHindiNormalizer {
     private val knownWords = listOf(
-        "बजरंगबली", "भोलेनाथ", "महादेव", "सरस्वती", "नारायण", "हनुमान",
-        "कषण", "भगवन",
-        "गणपति", "लक्ष्मी", "कृष्ण", "कान्हा", "श्याम", "राधा", "राधे",
-        "विष्णु", "गणेश", "दुर्गा", "शंकर", "सीता", "राम", "शिव", "माता",
-        "साईं", "साई", "नानक", "गुरु", "श्री", "हरे", "भजन", "कीर्तन",
-        "आरती", "चालीसा", "मंत्र", "स्तोत्र", "भक्ति", "संगीत", "गीत",
-        "गाना", "गाने", "चलाओ", "बजाओ", "सुनाओ", "सुनाइए", "चलाएं",
-        "चला", "दो", "करो", "शुरू", "फिल्मी", "हार्ट", "ब्रोकन", "लोफी",
-        "लोफाई"
+        "बजरंगबली", "भोलेनाथ", "महादेव", "सरस्वती", "नारायण", "हनुमानजी",
+        "हनुमान", "जगन्नाथ", "राधेश्याम", "गोविंदा", "श्रीकृष्ण", "श्रीराम",
+        "कषण", "भगवन", "गणपति", "लक्ष्मी", "कृष्ण", "कान्हा", "श्याम",
+        "राधा", "राधे", "विष्णु", "गणेश", "दुर्गा", "शंकर", "सीता",
+        "राम", "शिव", "माता", "काली", "साईं", "साई", "नानक", "गुरु",
+        "श्री", "हरे", "भजन", "कीर्तन", "आरती", "चालीसा", "मंत्र",
+        "स्तोत्र", "भक्ति", "संगीत", "गीत", "गाना", "गाने", "चलाओ",
+        "बजाओ", "सुनाओ", "सुनाइए", "चलाएं", "चला", "दो", "करो",
+        "शुरू", "फिल्मी", "हार्ट", "ब्रोकन", "लोफी", "लोफाई",
+        "रोमांटिक", "दर्द", "भरा", "प्यार", "प्रेम", "कृष्णा"
     ).distinct().sortedByDescending { it.length }
+
+    // Common Hindi-ASR phonetic spelling for the user's tested English music
+    // phrase. These exact aliases do not alter arbitrary intact Hindi phrases.
+    private val compactSpeechAliases = mapOf(
+        "हरटबरकलफ" to listOf("हार्ट", "ब्रोकन", "लोफी"),
+        "हरटबरोकनलोफी" to listOf("हार्ट", "ब्रोकन", "लोफी")
+    )
 
     fun repair(value: String): String {
         val cleaned = Normalizer.normalize(
@@ -39,9 +47,6 @@ internal object MayaHindiNormalizer {
                 continue
             }
 
-            // Android speech recognition can emit mixed chunks such as
-            // "क ष ण भगव न भजन". Group the adjacent Hindi phrase and
-            // segment only when every character maps to a known word/alias.
             val start = index
             while (index < tokens.size && isHindiToken(tokens[index])) index++
             val run = tokens.subList(start, index)
@@ -51,7 +56,8 @@ internal object MayaHindiNormalizer {
 
             if (hasSplitFragments && run.size <= 24) {
                 val compact = run.joinToString("")
-                val segmented = segmentKnownWords(compact)
+                val alias = compactSpeechAliases[compact]
+                val segmented = alias ?: segmentKnownWords(compact)
                 if (segmented != null) {
                     output += segmented.map(::canonicalWord)
                 } else {
