@@ -288,8 +288,8 @@ class MayaAccessibilityService : AccessibilityService() {
         if (pendingYouTubeSearchSubmitted) return false
 
         var searchField: AccessibilityNodeInfo? = null
-        val required = if (tokens.size == 1) 1 else
-            kotlin.math.ceil(tokens.size * 0.5).toInt()
+        // Do not submit a stale or partially filled search box.
+        val required = tokens.size
 
         fun visit(node: AccessibilityNodeInfo) {
             if (searchField != null) return
@@ -394,7 +394,8 @@ class MayaAccessibilityService : AccessibilityService() {
             if (depth > 24) return
             if (node.isVisibleToUser && node.isClickable && !isInsideSearchInput(node)) {
                 val (combined, textCount, containsEditable) = subtreeDetails(node)
-                val score = tokens.count { combined.contains(it) }
+                val combinedTokens = combined.split(Regex("\\s+")).toSet()
+                val score = tokens.count { it in combinedTokens }
                 val viewId = node.viewIdResourceName.orEmpty().lowercase(Locale.ROOT)
                 val videoId = viewId.contains("video") || viewId.contains("result") ||
                     viewId.contains("compact")
@@ -424,10 +425,9 @@ class MayaAccessibilityService : AccessibilityService() {
                 // Krishna video OR an unrelated bhajan to be selected for
                 // "Krishna bhajan". Longer natural-language queries allow one
                 // less-critical word to be absent, but still require 75% coverage.
-                val required = when {
-                    tokens.size <= 3 -> tokens.size
-                    else -> kotlin.math.ceil(tokens.size * 0.75).toInt()
-                }
+                // Only open a result when every requested word is present.
+                // A partial match is too risky for devotional songs and artists.
+                val required = tokens.size
 
                 if (score >= required && plausible && !containsEditable &&
                     !searchContainer && !channelCard && !playlistOrMix &&
@@ -566,8 +566,9 @@ class MayaAccessibilityService : AccessibilityService() {
     }
 
     private fun normalize(value: String): String =
-        value.lowercase(Locale.ROOT)
+        MayaHindiNormalizer.repair(value.lowercase(Locale.ROOT))
             .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(Regex("\\s+"), " ")
             .trim()
 
     override fun onInterrupt() = Unit
