@@ -1659,6 +1659,8 @@ private fun extractMusicSearchQuery(command: String): String? {
     ).any { c.contains(it) }
 
     if (!hasPlayIntent) return null
+    // Preserve plain Play/Resume requests for the current media session.
+    if (isGenericMediaPlayCommand(c)) return null
 
     val hasMusicCue = listOf(
         "youtube", "यूट्यूब", "song", "songs", "music", "gaana", "gaane",
