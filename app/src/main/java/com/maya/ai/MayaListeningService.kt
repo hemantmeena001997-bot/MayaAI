@@ -1668,7 +1668,8 @@ private fun extractMusicSearchQuery(command: String): String? {
         "भजन", "bhajan", "चालीसा", "chalisa", "आरती", "aarti",
         "कीर्तन", "kirtan", "मंत्र", "mantra", "भक्ति", "devotional",
         "गीत", "geet", "गजल", "ghazal", "कव्वाली", "qawwali",
-        "बॉलीवुड", "bollywood", "romantic", "रोमांटिक", "sad song",
+        "बॉलीवुड", "bollywood", "film", "films", "filmy", "movie", "movies",
+        "फिल्म", "फिल्मी", "सिनेमा", "romantic", "रोमांटिक", "sad song",
         "party song", "lofi", "instrumental", "hymn"
     ).any { c.contains(it) }
 
@@ -1693,8 +1694,21 @@ private fun extractMusicSearchQuery(command: String): String? {
         .replace(Regex("\\s+"), " ")
         .trim()
 
+    // Keep film/filmy/movie as a genre instead of reducing "filmy song"
+    // to a bare keyword. This supports both Hindi and English voice requests.
+    val isFilmMusicRequest = listOf(
+        "film", "films", "filmy", "movie", "movies",
+        "फिल्म", "फिल्मी", "सिनेमा"
+    ).any { c.contains(it) }
+    if (isFilmMusicRequest && query.isNotBlank() &&
+        !query.contains("songs", ignoreCase = true)
+    ) {
+        query = "$query songs"
+    }
+
     if (query.isBlank()) {
         query = when {
+            isFilmMusicRequest -> "popular Hindi film songs"
             c.contains("भजन") || c.contains("bhajan") -> "popular devotional bhajan"
             c.contains("चालीसा") || c.contains("chalisa") -> "popular chalisa"
             c.contains("आरती") || c.contains("aarti") -> "popular aarti"
