@@ -902,11 +902,7 @@ class MayaListeningService : Service() {
                                 
                                 MayaMusicCommandParser.extractSearchQuery(command) != null -> {
                                     val searchQuery = MayaMusicCommandParser.extractSearchQuery(command).orEmpty()
-                                    val result = MayaMediaEngine.searchYouTube(
-                                        this@MayaListeningService,
-                                        searchQuery
-                                    )
-                                    speakReply(result.message)
+                                    searchAndPlayYouTube(searchQuery)
                                 }
 
                                 MayaMusicCommandParser.isGenericMediaPlayCommand(command) -> {
@@ -1925,6 +1921,112 @@ private fun handleContactLookup(
         MayaContactEngine.LookupResult.NotFound -> {
             Log.i("MAYA_CONTACT", "No contact match for query='$spokenName'")
             speakReply("यह कॉन्टैक्ट नहीं मिला। नाम दोबारा बोलिए।")
+        }
+    }
+}
+
+/**
+ * Searches the official YouTube Data API through MAYA's authenticated
+ * Cloudflare Worker, then opens the returned watch URL in the YouTube app.
+ * No Accessibility Service is used. If the API is unavailable, fall back
+ * to a normal YouTube search and clearly report that autoplay was not done.
+ */
+private fun searchAndPlayYouTube(query: String) {
+    val cleanQuery = query.trim().take(200)
+    if (cleanQuery.isBlank()) {
+        speakReply("कौन-सा गाना चलाना है?")
+        return
+    }
+
+    updateNotification("MAYA YouTube पर गाना खोज रही है...")
+
+    networkExecutor.execute {
+        var connection: HttpURLConnection? = null
+        try {
+            val apiToken = MayaSecureStorage.getApiToken(this)
+                ?: throw Exception("MAYA का सुरक्षित Cloudflare token उपलब्ध नहीं है।")
+
+            connection = URL(workerUrl).openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 20000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Authorization", "Bearer $apiToken")
+
+            val body = JSONObject()
+                .put("action", "youtubeSearch")
+                .put("query", cleanQuery)
+                .toString()
+
+            connection.outputStream.use {
+                it.write(body.toByteArray(Charsets.UTF_8))
+            }
+
+            val statusCode = connection.responseCode
+            val responseStream = if (statusCode in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream
+            }
+            val responseText = responseStream
+                ?.bufferedReader(Charsets.UTF_8)
+                ?.use { it.readText() }
+                ?: throw Exception("YouTube Search से जवाब नहीं मिला।")
+
+            val json = JSONObject(responseText)
+            val videoId = json.optString("videoId").trim()
+            if (statusCode !in 200..299 ||
+                json.optString("status") != "success" ||
+                !videoId.matches(Regex("[A-Za-z0-9_-]{6,20}"))
+            ) {
+                val reason = json.optString(
+                    "message",
+                    "YouTube पर सही गाना नहीं मिला।"
+                )
+                throw Exception(reason)
+            }
+
+            val title = json.optString("title").ifBlank { cleanQuery }
+
+            mainHandler.post {
+                try {
+                    val watchUri = Uri.parse("https://www.youtube.com/watch")
+                        .buildUpon()
+                        .appendQueryParameter("v", videoId)
+                        .build()
+                    val youtubeIntent = Intent(Intent.ACTION_VIEW, watchUri).apply {
+                        setPackage("com.google.android.youtube")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+
+                    try {
+                        startActivity(youtubeIntent)
+                    } catch (_: Exception) {
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW, watchUri)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+
+                    speakReply("$title चला रही हूँ।")
+                    mainHandler.postDelayed({
+                        MayaMediaEngine.ensureYouTubePlayback(this)
+                    }, 2200L)
+                } catch (error: Exception) {
+                    Log.e("MAYA_YOUTUBE", "Could not open selected YouTube video", error)
+                    val fallback = MayaMediaEngine.searchYouTube(this, cleanQuery)
+                    speakReply("गाना सीधे नहीं खुल पाया। ${fallback.message}")
+                }
+            }
+        } catch (error: Exception) {
+            Log.w("MAYA_YOUTUBE", "YouTube autoplay search unavailable: ${error.message}")
+            mainHandler.post {
+                val fallback = MayaMediaEngine.searchYouTube(this, cleanQuery)
+                speakReply("अभी ऑटो-प्ले उपलब्ध नहीं है। ${fallback.message}")
+            }
+        } finally {
+            connection?.disconnect()
         }
     }
 }
