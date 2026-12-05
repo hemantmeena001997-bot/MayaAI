@@ -91,6 +91,74 @@ object MayaMediaEngine {
     }
 
     /**
+     * Controls only an active YouTube media session. This works without the
+     * Accessibility Service; Android Notification Access is required to read
+     * active media sessions. It does not select a search result or start a
+     * video that has not created a YouTube media session.
+     */
+    fun controlYouTube(context: Context, action: Action): Result {
+        val sessions = controllers(context)
+            ?: return Result(
+                false,
+                "YouTube Media Control के लिए MAYA को Notification Access देना होगा।"
+            )
+        val youtube = sessions.firstOrNull { it.packageName == YOUTUBE_PACKAGE }
+            ?: return Result(
+                false,
+                "YouTube का active media session नहीं मिला। YouTube में पहले कोई गाना या वीडियो शुरू करें।"
+            )
+
+        return try {
+            val playback = youtube.playbackState
+            val state = playback?.state
+            val actions = playback?.actions ?: 0L
+            val isPlaying = state == PlaybackState.STATE_PLAYING ||
+                state == PlaybackState.STATE_BUFFERING
+
+            when (action) {
+                Action.PLAY -> {
+                    if (!isPlaying) {
+                        if ((actions and PlaybackState.ACTION_PLAY) == 0L) {
+                            return Result(false, "YouTube ने अभी Play control उपलब्ध नहीं कराया।")
+                        }
+                        youtube.transportControls.play()
+                    }
+                }
+                Action.PAUSE -> {
+                    if (isPlaying) {
+                        if ((actions and PlaybackState.ACTION_PAUSE) == 0L) {
+                            return Result(false, "YouTube ने अभी Pause control उपलब्ध नहीं कराया।")
+                        }
+                        youtube.transportControls.pause()
+                    }
+                }
+                Action.TOGGLE -> {
+                    if (isPlaying) youtube.transportControls.pause()
+                    else youtube.transportControls.play()
+                }
+                Action.NEXT -> {
+                    if ((actions and PlaybackState.ACTION_SKIP_TO_NEXT) == 0L) {
+                        return Result(false, "YouTube ने Next Track control उपलब्ध नहीं कराया।")
+                    }
+                    youtube.transportControls.skipToNext()
+                }
+                Action.PREVIOUS -> {
+                    if ((actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS) == 0L) {
+                        return Result(false, "YouTube ने Previous Track control उपलब्ध नहीं कराया।")
+                    }
+                    youtube.transportControls.skipToPrevious()
+                }
+                Action.STOP -> youtube.transportControls.stop()
+            }
+            Result(true, actionMessage(action), youtube.packageName)
+        } catch (_: SecurityException) {
+            Result(false, "Android ने YouTube Media Control की अनुमति नहीं दी।")
+        } catch (_: Exception) {
+            Result(false, "YouTube Media Action पूरा नहीं हो पाया।")
+        }
+    }
+
+    /**
      * Ensures playback only on YouTube after MAYA has opened a selected result.
      * Never redirects the Play command to another app's media session.
      */

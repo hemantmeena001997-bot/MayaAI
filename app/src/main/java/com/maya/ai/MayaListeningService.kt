@@ -552,6 +552,38 @@ class MayaListeningService : Service() {
             c.contains("इस गाने") || c.contains("youtube") || c.contains("यूट्यूब") ||
             isShortsCommand
 
+        // Route simple YouTube playback commands through Android MediaSession.
+        // Search requests such as "play Hanuman Chalisa" are deliberately left
+        // to MayaMusicCommandParser and are never mistaken for transport controls.
+        val controlText = c
+            .replace(Regex("(?i)\\b(youtube|यूट्यूब|this video|the video|video|this song|the song|song|music|please|now)\\b"), " ")
+            .replace(Regex("(इस वीडियो|इस गाने|यह वीडियो|ये गाना|गाना|गाने|म्यूजिक|म्यूज़िक|वीडियो|कृपया|अभी)"), " ")
+            .replace(Regex("(?i)\\b(play|pause|resume|continue|start|stop|next|previous|track|skip|the|to|it)\\b"), " ")
+            .replace(Regex("(चलाओ|चला दो|शुरू करो|प्ले करो|बजाओ|रोक दो|रोक|पॉज़|पॉज|बंद करो|बंद|अगला|अगली|आगे|पिछला|पिछली|पीछे)"), " ")
+            .replace(Regex("[^\\p{L}\\p{M}\\p{N}]"), "")
+        val isSimpleYouTubeControl = isVideoAction && controlText.isEmpty()
+        if (isSimpleYouTubeControl && !isShortsCommand) {
+            val mediaAction = when {
+                c.contains("pause") || c.contains("रोक") || c.contains("पॉज़") ||
+                    c.contains("पॉज") || c.contains("बंद") -> MayaMediaEngine.Action.PAUSE
+                c.contains("next") || c.contains("अगला") || c.contains("आगे") ->
+                    MayaMediaEngine.Action.NEXT
+                c.contains("previous") || c.contains("पिछला") || c.contains("पीछे") ->
+                    MayaMediaEngine.Action.PREVIOUS
+                c.contains("stop") || c.contains("बंद करो") -> MayaMediaEngine.Action.STOP
+                c.contains("play") || c.contains("resume") || c.contains("continue") ||
+                    c.contains("start") || c.contains("चलाओ") || c.contains("चला दो") ||
+                    c.contains("बजाओ") || c.contains("प्ले") || c.contains("शुरू") ->
+                    MayaMediaEngine.Action.PLAY
+                else -> null
+            }
+            if (mediaAction != null) {
+                val result = MayaMediaEngine.controlYouTube(this, mediaAction)
+                speakReply(result.message)
+                return true
+            }
+        }
+
         val action: String
         val reply: String
         when {
