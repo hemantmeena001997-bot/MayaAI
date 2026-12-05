@@ -145,6 +145,19 @@ object MayaMediaEngine {
         Action.STOP -> "Media Stop command भेज दिया।"
     }
 
+    /** Returns the package name of the currently playing media session, if any. */
+    fun currentlyPlayingPackage(context: Context): String? {
+        return try {
+            controllers(context)?.firstOrNull {
+                val state = it.playbackState?.state
+                state == PlaybackState.STATE_PLAYING ||
+                    state == PlaybackState.STATE_BUFFERING
+            }?.packageName
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /**
      * Pauses the currently playing media session for MAYA's spoken reply.
      * Returns the package name only when playback was actually active.
