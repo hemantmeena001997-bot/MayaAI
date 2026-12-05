@@ -582,7 +582,7 @@ class MayaAccessibilityService : AccessibilityService() {
 
     private fun normalize(value: String): String =
         MayaHindiNormalizer.repair(value.lowercase(Locale.ROOT))
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
 
