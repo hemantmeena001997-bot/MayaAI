@@ -167,21 +167,30 @@ object MayaMediaEngine {
             ?.firstOrNull { it.packageName == YOUTUBE_PACKAGE }
             ?: return false
         return try {
-            val playback = youtube.playbackState
-            val state = playback?.state
+            val state = youtube.playbackState?.state
             if (state == PlaybackState.STATE_PLAYING ||
                 state == PlaybackState.STATE_BUFFERING
             ) {
                 true
-            } else if (
-                playback != null &&
-                (playback.actions and PlaybackState.ACTION_PLAY) != 0L
-            ) {
+            } else {
+                // YouTube may publish its session before the action bitmask is
+                // populated. Send PLAY to this YouTube-only controller and let
+                // the caller verify the actual playback state.
                 youtube.transportControls.play()
                 true
-            } else {
-                false
             }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun isYouTubePlaying(context: Context): Boolean {
+        return try {
+            val state = controllers(context)
+                ?.firstOrNull { it.packageName == YOUTUBE_PACKAGE }
+                ?.playbackState?.state
+            state == PlaybackState.STATE_PLAYING ||
+                state == PlaybackState.STATE_BUFFERING
         } catch (_: Exception) {
             false
         }
