@@ -289,7 +289,7 @@ class MayaAccessibilityService : AccessibilityService() {
 
         var searchField: AccessibilityNodeInfo? = null
         val required = if (tokens.size == 1) 1 else
-            kotlin.math.ceil(tokens.size * 0.75).toInt()
+            kotlin.math.ceil(tokens.size * 0.5).toInt()
 
         fun visit(node: AccessibilityNodeInfo) {
             if (searchField != null) return
@@ -420,11 +420,12 @@ class MayaAccessibilityService : AccessibilityService() {
                 val plausible = area > 0L &&
                     (screenArea <= 0L || area < screenArea * 92L / 100L)
                 val required = if (tokens.size == 1) 1 else
-                    kotlin.math.ceil(tokens.size * 0.75).toInt()
+                    kotlin.math.ceil(tokens.size * 0.5).toInt()
 
                 if (score >= required && plausible && !containsEditable &&
                     !searchContainer && !channelCard && !playlistOrMix &&
-                    (videoId || hasMetadata || hasDuration || textCount >= 2)
+                    (videoId || hasMetadata || hasDuration || textCount >= 2 ||
+                        (score == tokens.size && combined.length >= 12))
                 ) {
                     val metadataScore = (if (hasMetadata) 4 else 0) +
                         (if (hasDuration) 2 else 0) + (if (videoId) 1 else 0)
@@ -472,9 +473,9 @@ class MayaAccessibilityService : AccessibilityService() {
             mainHandler.postDelayed({
                 if (MayaMediaEngine.ensureYouTubePlayback(this)) {
                     Log.i("MAYA_YOUTUBE", "YouTube playback active/requested on check " + (index + 1))
-                } else if (index == 0) {
-                    clickVisibleYouTubePlayButton()
                 } else {
+                    // Retry only an explicitly labelled Play button; never tap Pause.
+                    clickVisibleYouTubePlayButton()
                     Log.d("MAYA_YOUTUBE", "Waiting for YouTube player/session, check " + (index + 1))
                 }
             }, delay)
