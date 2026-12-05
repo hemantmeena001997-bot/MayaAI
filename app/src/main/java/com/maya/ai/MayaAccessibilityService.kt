@@ -240,11 +240,16 @@ class MayaAccessibilityService : AccessibilityService() {
 
         val root = rootInActiveWindow ?: return
         try {
-            val tokens = normalize(query)
-                .split(Regex("\\s+"))
-                .filter { it.length >= 2 }
-                .distinct()
-            if (tokens.isEmpty()) return
+            // Generic genre words are not enough evidence to autoplay a
+            // particular result. Keep the results page open for broad requests.
+            val tokens = MayaMusicCommandParser.targetTokens(query)
+            if (tokens.isEmpty()) {
+                Log.i("MAYA_YOUTUBE", "No distinctive title/artist words; not autoplaying a generic result")
+                pendingYouTubeQuery = null
+                pendingYouTubeSearchSubmitted = false
+                pendingYouTubeQueryExpiresAt = 0L
+                return
+            }
 
             var match: AccessibilityNodeInfo? = null
             if (!pendingYouTubeSearchSubmitted) {
@@ -402,8 +407,14 @@ class MayaAccessibilityService : AccessibilityService() {
             if (depth > 24) return
             if (node.isVisibleToUser && node.isClickable && !isInsideSearchInput(node)) {
                 val (combined, textCount, containsEditable) = subtreeDetails(node)
-                val combinedTokens = combined.split(Regex("\\s+")).toSet()
-                val score = tokens.count { it in combinedTokens }
+                val combinedTokens = combined.split(Regex("\\s+"))
+                    .filter { it.isNotBlank() }
+                    .toSet()
+                val score = tokens.count { wanted ->
+                    combinedTokens.any { actual ->
+                        actual == wanted || (wanted.length >= 4 && actual.startsWith(wanted))
+                    }
+                }
                 val viewId = node.viewIdResourceName.orEmpty().lowercase(Locale.ROOT)
                 val videoId = viewId.contains("video") || viewId.contains("result") ||
                     viewId.contains("compact")
@@ -430,7 +441,8 @@ class MayaAccessibilityService : AccessibilityService() {
                     (screenArea <= 0L || area < screenArea * 92L / 100L)
                 // Every requested word must occur in the same candidate card.
                 // Partial matches can select a different deity or unrelated song.
-                val required = tokens.size
+                val required = if (tokens.size <= 2) tokens.size
+                    else kotlin.math.ceil(tokens.size * 0.75).toInt()
 
                 if (score >= required && plausible && !containsEditable &&
                     !searchContainer && !channelCard && !playlistOrMix &&
