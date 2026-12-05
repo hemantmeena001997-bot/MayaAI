@@ -467,7 +467,7 @@ class MayaAccessibilityService : AccessibilityService() {
 
     private fun scheduleYouTubePlaybackCheck() {
         // The player can appear before YouTube publishes its media session.
-        // Retry session discovery, but tap the visible Play control only once.
+        // Retry session discovery and only tap an explicitly visible Play control.
         val delays = longArrayOf(1400L, 2600L, 4200L, 6200L)
         delays.forEachIndexed { index, delay ->
             mainHandler.postDelayed({
