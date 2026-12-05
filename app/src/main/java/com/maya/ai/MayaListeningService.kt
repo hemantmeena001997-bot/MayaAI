@@ -62,6 +62,9 @@ class MayaListeningService : Service() {
     @Volatile
     private var conversationMode = false
 
+    @Volatile
+    private var mediaPackagePlayingAtWake: String? = null
+
     private var audioRecord: AudioRecord? = null
     private var audioThread: Thread? = null
     private var listeningWakeLock: PowerManager.WakeLock? = null
@@ -321,6 +324,9 @@ class MayaListeningService : Service() {
             return
         }
 
+        // Remember the media session that was playing before wake-word capture.
+        // Android's SpeechRecognizer may transiently pause media when it takes the mic.
+        mediaPackagePlayingAtWake = MayaMediaEngine.currentlyPlayingPackage(this)
         wakeListening = true
         updateNotification("MAYA Wake Word मॉडल लोड कर रही है...")
 
@@ -628,6 +634,20 @@ class MayaListeningService : Service() {
 
                     override fun onReadyForSpeech(params: android.os.Bundle?) {
                         updateNotification("जी, बोलिए...")
+                        // Restore only the same app that was playing before "Hello Maya".
+                        // Never start a different media app and never toggle playback.
+                        val playingPackage = mediaPackagePlayingAtWake
+                        mediaPackagePlayingAtWake = null
+                        if (playingPackage != null) {
+                            mainHandler.postDelayed({
+                                if (!serviceStopping) {
+                                    MayaMediaEngine.resumeAfterAssistantSpeech(
+                                        this@MayaListeningService,
+                                        playingPackage
+                                    )
+                                }
+                            }, 250)
+                        }
                     }
 
                     override fun onBeginningOfSpeech() {
