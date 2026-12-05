@@ -42,7 +42,7 @@ internal object MayaHindiNormalizer {
             while (index < tokens.size && isDevanagariUnit(tokens[index])) index++
             val run = tokens.subList(start, index)
 
-            if (run.size >= 3) {
+            if (run.size in 3..80) {
                 val compact = run.joinToString("")
                 val segmented = segmentKnownWords(compact)
                 if (segmented != null) {

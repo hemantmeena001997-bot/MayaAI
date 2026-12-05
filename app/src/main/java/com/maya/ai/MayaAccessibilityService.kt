@@ -420,13 +420,8 @@ class MayaAccessibilityService : AccessibilityService() {
                     bounds.height().toLong().coerceAtLeast(0L)
                 val plausible = area > 0L &&
                     (screenArea <= 0L || area < screenArea * 92L / 100L)
-                // For short devotional/title searches, every requested word must
-                // appear in the same video card. A 50% threshold allowed a generic
-                // Krishna video OR an unrelated bhajan to be selected for
-                // "Krishna bhajan". Longer natural-language queries allow one
-                // less-critical word to be absent, but still require 75% coverage.
-                // Only open a result when every requested word is present.
-                // A partial match is too risky for devotional songs and artists.
+                // Every requested word must occur in the same candidate card.
+                // Partial matches can select a different deity or unrelated song.
                 val required = tokens.size
 
                 if (score >= required && plausible && !containsEditable &&
