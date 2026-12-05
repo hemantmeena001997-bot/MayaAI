@@ -618,10 +618,7 @@ class MayaListeningService : Service() {
      */
     private fun chooseBestRecognitionResult(candidates: List<String>): String {
         fun score(candidate: String): Int {
-            val normalized = java.text.Normalizer.normalize(
-                candidate.replace(Regex("[\\u200B-\\u200D\\uFEFF]"), ""),
-                java.text.Normalizer.Form.NFC
-            ).trim()
+            val normalized = MayaHindiNormalizer.repair(candidate)
             if (normalized.isBlank()) return Int.MIN_VALUE
 
             val tokens = normalized.split(Regex("\\s+")).filter { it.isNotBlank() }
@@ -648,10 +645,7 @@ class MayaListeningService : Service() {
             .maxByOrNull { score(it) }
             ?: return ""
 
-        return java.text.Normalizer.normalize(
-            selected.replace(Regex("[\\u200B-\\u200D\\uFEFF]"), ""),
-            java.text.Normalizer.Form.NFC
-        ).trim()
+        return MayaHindiNormalizer.repair(selected)
     }
 
     private fun startCommandListening() {
@@ -1701,7 +1695,7 @@ c.contains("फोन की सेटिंग") -> {
  * Named artists/titles are searched before generic media-session Play commands.
  */
 private fun extractMusicSearchQuery(command: String): String? {
-    val c = command.lowercase(Locale.ROOT).trim()
+    val c = MayaHindiNormalizer.repair(command).lowercase(Locale.ROOT).trim()
     if (c.isBlank() || c.contains("play store") || c.contains("प्ले स्टोर")) return null
 
     val hasPlayIntent = listOf(
