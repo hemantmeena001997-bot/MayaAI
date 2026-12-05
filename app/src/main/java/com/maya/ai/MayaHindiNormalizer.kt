@@ -11,6 +11,7 @@ import java.util.Locale
 internal object MayaHindiNormalizer {
     private val knownWords = listOf(
         "बजरंगबली", "भोलेनाथ", "महादेव", "सरस्वती", "नारायण", "हनुमान",
+        "कषण", "भगवन",
         "गणपति", "लक्ष्मी", "कृष्ण", "कान्हा", "श्याम", "राधा", "राधे",
         "विष्णु", "गणेश", "दुर्गा", "शंकर", "सीता", "राम", "शिव", "माता",
         "साईं", "साई", "नानक", "गुरु", "श्री", "हरे", "भजन", "कीर्तन",
@@ -32,21 +33,27 @@ internal object MayaHindiNormalizer {
         var index = 0
 
         while (index < tokens.size) {
-            if (!isDevanagariUnit(tokens[index])) {
+            if (!isHindiToken(tokens[index])) {
                 output += tokens[index]
                 index++
                 continue
             }
 
+            // Android speech recognition can emit mixed chunks such as
+            // "क ष ण भगव न भजन". Group the adjacent Hindi phrase and
+            // segment only when every character maps to a known word/alias.
             val start = index
-            while (index < tokens.size && isDevanagariUnit(tokens[index])) index++
+            while (index < tokens.size && isHindiToken(tokens[index])) index++
             val run = tokens.subList(start, index)
+            val hasSplitFragments = run.size >= 2 && run.any {
+                it.codePointCount(0, it.length) <= 2
+            }
 
-            if (run.size in 3..80) {
+            if (hasSplitFragments && run.size <= 24) {
                 val compact = run.joinToString("")
                 val segmented = segmentKnownWords(compact)
                 if (segmented != null) {
-                    output += segmented
+                    output += segmented.map(::canonicalWord)
                 } else {
                     output += run
                 }
@@ -58,9 +65,14 @@ internal object MayaHindiNormalizer {
         return output.joinToString(" ").lowercase(Locale.ROOT)
     }
 
-    private fun isDevanagariUnit(token: String): Boolean =
-        token.isNotEmpty() && token.all { it.code in 0x0900..0x097F } &&
-            token.codePointCount(0, token.length) <= 2
+    private fun isHindiToken(token: String): Boolean =
+        token.isNotEmpty() && token.all { it.code in 0x0900..0x097F }
+
+    private fun canonicalWord(word: String): String = when (word) {
+        "कषण" -> "कृष्ण"
+        "भगवन" -> "भगवान"
+        else -> word
+    }
 
     private fun segmentKnownWords(value: String): List<String>? {
         val memo = HashMap<Int, List<String>?>()
