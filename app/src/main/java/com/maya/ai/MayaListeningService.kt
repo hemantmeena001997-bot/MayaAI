@@ -868,8 +868,8 @@ class MayaListeningService : Service() {
                                 }
                                 
                                 
-                                extractMusicSearchQuery(command) != null -> {
-                                    val searchQuery = extractMusicSearchQuery(command).orEmpty()
+                                MayaMusicCommandParser.extractSearchQuery(command) != null -> {
+                                    val searchQuery = MayaMusicCommandParser.extractSearchQuery(command).orEmpty()
                                     val result = MayaMediaEngine.searchYouTube(
                                         this@MayaListeningService,
                                         searchQuery
@@ -877,7 +877,7 @@ class MayaListeningService : Service() {
                                     speakReply(result.message)
                                 }
 
-                                isGenericMediaPlayCommand(command) -> {
+                                MayaMusicCommandParser.isGenericMediaPlayCommand(command) -> {
                                     val result = MayaMediaEngine.control(
                                         this@MayaListeningService,
                                         MayaMediaEngine.Action.PLAY
@@ -1685,117 +1685,6 @@ c.contains("फोन की सेटिंग") -> {
 
     
     
-
-/**
- * Converts natural Hindi/Hinglish/English music requests into a YouTube query.
- * Named artists/titles are searched before generic media-session Play commands.
- */
-private fun extractMusicSearchQuery(command: String): String? {
-    val c = MayaHindiNormalizer.repair(command).lowercase(Locale.ROOT).trim()
-    if (c.isBlank() || c.contains("play store") || c.contains("प्ले स्टोर")) return null
-
-    val hasPlayIntent = listOf(
-        "play", "start", "resume", "chalao", "chala do", "chala de",
-        "bajao", "baja do", "suna do", "sunao", "sunaao", "listen",
-        "चलाओ", "चला दो", "चला दें", "बजाओ", "बजा दो", "सुना दो",
-        "सुनाओ", "सुनाइए", "चलाकर सुनाओ", "चला कर सुनाओ", "शुरू करो"
-    ).any { c.contains(it) }
-
-    if (!hasPlayIntent) return null
-    // Preserve plain Play/Resume requests for the current media session.
-    if (isGenericMediaPlayCommand(c)) return null
-
-    val hasMusicCue = listOf(
-        "youtube", "यूट्यूब", "song", "songs", "music", "gaana", "gaane",
-        "gana", "gane", "गाना", "गाने", "म्यूजिक", "म्यूज़िक", "संगीत",
-        "भजन", "bhajan", "चालीसा", "chalisa", "आरती", "aarti",
-        "कीर्तन", "kirtan", "मंत्र", "mantra", "भक्ति", "devotional",
-        "गीत", "geet", "गजल", "ghazal", "कव्वाली", "qawwali",
-        "बॉलीवुड", "bollywood", "film", "films", "filmy", "movie", "movies",
-        "फिल्म", "फिल्मी", "सिनेमा", "romantic", "रोमांटिक", "sad song",
-        "party song", "lofi", "instrumental", "hymn"
-    ).any { c.contains(it) }
-
-    if (!hasMusicCue) {
-        // "Play Arijit Singh" and similar artist-only requests are valid searches.
-        val artistOrTitle = c
-            .replace(Regex("(?i)\\b(play|start|listen|please|now|on|youtube|the|my)\\b"), " ")
-            .replace(Regex("यूट्यूब|प्लीज|कृपया|मुझे|का|की|के|पर|चलाओ|बजाओ|सुना दो|सुनाओ|शुरू करो"), " ")
-            .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-        if (artistOrTitle.isBlank()) return null
-    }
-
-    var query = c
-        .replace(Regex("(?i)\\b(youtube|search|find|play|start|resume|continue|listen|please|the|my|on|in|now|song|songs|music|video|show me|gaana|gaane|gana|gane|suna|sunao|sunaao|chalao|chala|do|bajao|baja|karo|kar|please|mujhe|koi|bhi|any|some|first|similar|matching)\\b"), " ")
-        .replace(
-            Regex("यूट्यूब|प्ले|चलाओ|चला दो|चला दें|बजाओ|बजा दो|सुना दो|सुनाओ|सुनाइए|चलाकर सुनाओ|चला कर सुनाओ|शुरू करो|करो|कर|कृपया|प्लीज|मुझे|कोई|भी|का|की|के|पर|में|पहला|पहली|मिलता|मिलती|जुलता|जुलती|गाना|गाने|म्यूजिक|म्यूज़िक|सॉन्ग|वीडियो|गीत सुनाओ"),
-            " "
-        )
-        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-        .replace(Regex("\\s+"), " ")
-        .trim()
-
-    // Keep film/filmy/movie as a genre instead of reducing "filmy song"
-    // to a bare keyword. This supports both Hindi and English voice requests.
-    val isFilmMusicRequest = listOf(
-        "film", "films", "filmy", "movie", "movies",
-        "फिल्म", "फिल्मी", "सिनेमा"
-    ).any { c.contains(it) }
-    if (isFilmMusicRequest && query.isNotBlank() &&
-        !query.contains("songs", ignoreCase = true)
-    ) {
-        query = "$query songs"
-    }
-
-    if (query.isBlank()) {
-        query = when {
-            isFilmMusicRequest -> "popular Hindi film songs"
-            c.contains("भजन") || c.contains("bhajan") -> "popular devotional bhajan"
-            c.contains("चालीसा") || c.contains("chalisa") -> "popular chalisa"
-            c.contains("आरती") || c.contains("aarti") -> "popular aarti"
-            c.contains("कीर्तन") || c.contains("kirtan") -> "popular kirtan"
-            c.contains("मंत्र") || c.contains("mantra") -> "popular mantra"
-            c.contains("devotional") || c.contains("भक्ति") -> "popular devotional songs"
-            c.contains("song") || c.contains("gaana") || c.contains("gana") ||
-                c.contains("गाना") || c.contains("गाने") -> "popular Hindi songs"
-            else -> return null
-        }
-    }
-
-    return query
-}
-
-private fun isGenericMediaPlayCommand(command: String): Boolean {
-    val c = command.lowercase(Locale.ROOT).trim()
-    val hasPlayIntent = listOf(
-        "play", "resume", "continue", "start", "chalao", "chala do",
-        "bajao", "baja do", "चलाओ", "चला दो", "बजाओ", "बजा दो",
-        "चालू करो", "शुरू करो", "फिर चलाओ", "दोबारा चलाओ"
-    ).any { c.contains(it) }
-    val hasMediaWord = listOf(
-        "music", "song", "songs", "gaana", "gaane", "gana", "gane",
-        "म्यूजिक", "म्यूज़िक", "गाना", "गाने", "संगीत"
-    ).any { c.contains(it) }
-    if (!hasPlayIntent || !hasMediaWord) return false
-
-    // If an artist/title remains after removing command filler, treat it as
-    // a YouTube search request rather than a generic active-session PLAY.
-    val target = c
-        .replace(
-            Regex("(?i)\\b(play|resume|continue|start|please|the|my|music|song|songs|gaana|gaane|gana|gane|chalao|chala|do|bajao|baja|karo|kar|now|it|this|on|ka|ki|ke|pahla|pehla|milta|julta|first|similar|matching)\\b"),
-            " "
-        )
-        .replace(
-            Regex("चलाओ|चला दो|बजाओ|बजा दो|चालू करो|शुरू करो|फिर|दोबारा|गाना|गाने|म्यूजिक|म्यूज़िक|संगीत|प्लीज|कृपया|पहला|पहली|मिलता|मिलती|जुलता|जुलती|को|का|की|के"),
-            " "
-        )
-        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-        .replace(Regex("\\s+"), " ")
-        .trim()
-    return target.isEmpty()
-}
 
 private fun openMayaApp(appName: String): Boolean {
 

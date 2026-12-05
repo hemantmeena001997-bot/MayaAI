@@ -230,6 +230,13 @@ class MayaAccessibilityService : AccessibilityService() {
     private fun selectMatchingYouTubeResult() {
         val query = pendingYouTubeQuery?.trim().orEmpty()
         if (query.isBlank()) return
+        if (System.currentTimeMillis() > pendingYouTubeQueryExpiresAt) {
+            Log.i("MAYA_YOUTUBE", "Discarding expired autoplay request")
+            pendingYouTubeQuery = null
+            pendingYouTubeSearchSubmitted = false
+            pendingYouTubeQueryExpiresAt = 0L
+            return
+        }
 
         val root = rootInActiveWindow ?: return
         try {
@@ -263,6 +270,7 @@ class MayaAccessibilityService : AccessibilityService() {
                 // a later content event can retry instead of losing the query.
                 pendingYouTubeQuery = null
                 pendingYouTubeSearchSubmitted = false
+                pendingYouTubeQueryExpiresAt = 0L
                 Log.i("MAYA_YOUTUBE", "Opened first matching YouTube video card: $query")
                 scheduleYouTubePlaybackCheck()
             } else {
@@ -587,11 +595,16 @@ class MayaAccessibilityService : AccessibilityService() {
         private var pendingYouTubeSearchSubmitted: Boolean = false
 
         @Volatile
+        private var pendingYouTubeQueryExpiresAt: Long = 0L
+
+        @Volatile
         private var pendingYouTubeAction: String? = null
 
         fun requestYouTubeAutoplay(query: String) {
             pendingYouTubeQuery = query.trim().takeIf { it.isNotEmpty() }
             pendingYouTubeSearchSubmitted = false
+            pendingYouTubeQueryExpiresAt =
+                if (pendingYouTubeQuery == null) 0L else System.currentTimeMillis() + 25_000L
             pendingYouTubeAction = null
         }
 
