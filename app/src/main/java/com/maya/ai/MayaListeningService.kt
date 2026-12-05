@@ -1925,6 +1925,39 @@ private fun handleContactLookup(
     }
 }
 
+private fun attemptYouTubeAutoPlay(attempt: Int = 0) {
+    if (serviceStopping) return
+    if (attempt >= 18) {
+        Log.w("MAYA_YOUTUBE", "Auto-play timed out: YouTube session did not enter PLAYING state")
+        return
+    }
+
+    val delay = if (attempt == 0) 1200L else 700L
+    mainHandler.postDelayed({
+        if (serviceStopping) return@postDelayed
+
+        val commandSent = MayaMediaEngine.ensureYouTubePlayback(this)
+        if (!commandSent) {
+            attemptYouTubeAutoPlay(attempt + 1)
+            return@postDelayed
+        }
+
+        // YouTube may accept Play before buffering finishes. Verify state,
+        // then retry only while playback is still not active.
+        mainHandler.postDelayed({
+            if (!serviceStopping && !MayaMediaEngine.isYouTubePlaying(this)) {
+                attemptYouTubeAutoPlay(attempt + 1)
+            }
+        }, 900L)
+    }, delay)
+}
+
+/**
+ * Searches the official YouTube Data API through MAYA's authenticated
+ * Cloudflare Worker, then opens the returned watch URL in the YouTube app.
+ * No Accessibility Service is used. If the API is unavailable, fall back
+ * to a normal YouTube search and clearly report that autoplay was not done.
+ */
 /**
  * Searches the official YouTube Data API through MAYA's authenticated
  * Cloudflare Worker, then opens the returned watch URL in the YouTube app.
@@ -2010,9 +2043,9 @@ private fun searchAndPlayYouTube(query: String) {
                     }
 
                     speakReply("$title चला रही हूँ।")
-                    mainHandler.postDelayed({
-                        MayaMediaEngine.ensureYouTubePlayback(this)
-                    }, 2200L)
+                    // YouTube can publish its MediaSession several seconds after
+                    // the watch activity opens. Retry and verify real playback.
+                    attemptYouTubeAutoPlay()
                 } catch (error: Exception) {
                     Log.e("MAYA_YOUTUBE", "Could not open selected YouTube video", error)
                     val fallback = MayaMediaEngine.searchYouTube(this, cleanQuery)
