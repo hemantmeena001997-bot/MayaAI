@@ -11,6 +11,8 @@ import java.util.Locale
 internal object MayaHindiNormalizer {
     private val knownWords = listOf(
         "बजरंगबली", "भोलेनाथ", "महादेव", "सरस्वती", "नारायण", "हनुमान",
+        // Common Android Hindi-ASR vowel/consonant drops observed in voice searches.
+        "हनमनज", "हनमन", "हनमान", "हनुमानज", "हनुमानजी",
         "कषण", "भगवन",
         "गणपति", "लक्ष्मी", "कृष्ण", "कान्हा", "श्याम", "राधा", "राधे",
         "विष्णु", "गणेश", "दुर्गा", "शंकर", "सीता", "राम", "शिव", "माता",
@@ -69,6 +71,8 @@ internal object MayaHindiNormalizer {
         token.isNotEmpty() && token.all { it.code in 0x0900..0x097F }
 
     private fun canonicalWord(word: String): String = when (word) {
+        "हनमनज", "हनुमानज", "हनुमानजी" -> "हनुमान जी"
+        "हनमन", "हनमान" -> "हनुमान"
         "कषण" -> "कृष्ण"
         "भगवन" -> "भगवान"
         else -> word
