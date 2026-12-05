@@ -1927,28 +1927,31 @@ private fun handleContactLookup(
 
 private fun attemptYouTubeAutoPlay(attempt: Int = 0) {
     if (serviceStopping) return
-    if (attempt >= 18) {
-        Log.w("MAYA_YOUTUBE", "Auto-play timed out: YouTube session did not enter PLAYING state")
+    if (attempt >= 45) {
+        Log.w("MAYA_YOUTUBE", "Auto-play timed out: YouTube MediaSession did not become PLAYING")
+        publishToApp("YouTube ने अभी playback शुरू नहीं किया। वीडियो खुला है तो एक बार Play दबाएँ; उसके बाद MAYA Media Control संभाल लेगी।")
         return
     }
 
-    val delay = if (attempt == 0) 1200L else 700L
+    // YouTube may publish its MediaSession after the player screen is visible.
+    // Keep checking for a longer window, but send PLAY only to YouTube's session.
+    val delay = if (attempt == 0) 1000L else 800L
     mainHandler.postDelayed({
         if (serviceStopping) return@postDelayed
 
         val commandSent = MayaMediaEngine.ensureYouTubePlayback(this)
         if (!commandSent) {
+            Log.d("MAYA_YOUTUBE", "YouTube MediaSession not available yet; retry=$attempt")
             attemptYouTubeAutoPlay(attempt + 1)
             return@postDelayed
         }
 
-        // YouTube may accept Play before buffering finishes. Verify state,
-        // then retry only while playback is still not active.
         mainHandler.postDelayed({
             if (!serviceStopping && !MayaMediaEngine.isYouTubePlaying(this)) {
+                Log.d("MAYA_YOUTUBE", "YouTube has not entered PLAYING state; retry=$attempt")
                 attemptYouTubeAutoPlay(attempt + 1)
             }
-        }, 900L)
+        }, 1200L)
     }, delay)
 }
 
@@ -2028,18 +2031,24 @@ private fun searchAndPlayYouTube(query: String) {
                         .buildUpon()
                         .appendQueryParameter("v", videoId)
                         .build()
-                    val youtubeIntent = Intent(Intent.ACTION_VIEW, watchUri).apply {
+
+                    // Prefer YouTube's native video deep link so the app opens
+                    // directly in its player. Once its MediaSession is published,
+                    // attemptYouTubeAutoPlay() sends the Android PLAY transport command.
+                    val nativeYouTubeUri = Uri.parse("vnd.youtube:$videoId")
+                    val nativeIntent = Intent(Intent.ACTION_VIEW, nativeYouTubeUri).apply {
                         setPackage("com.google.android.youtube")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
 
                     try {
-                        startActivity(youtubeIntent)
-                    } catch (_: Exception) {
-                        startActivity(
-                            Intent(Intent.ACTION_VIEW, watchUri)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
+                        startActivity(nativeIntent)
+                    } catch (nativeError: Exception) {
+                        Log.w("MAYA_YOUTUBE", "Native YouTube deep link unavailable; using watch URL", nativeError)
+                        val webIntent = Intent(Intent.ACTION_VIEW, watchUri).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(webIntent)
                     }
 
                     speakReply("$title चला रही हूँ।")
