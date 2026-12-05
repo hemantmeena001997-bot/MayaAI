@@ -12,6 +12,15 @@ class MayaHindiNormalizerTest {
         )
     }
 
+
+    @Test
+    fun repairsMixedSplitHindiChunksForKrishnaBhagwanBhajan() {
+        assertEquals(
+            "कृष्ण भगवान भजन",
+            MayaHindiNormalizer.repair("क ष ण भगव न भजन")
+        )
+    }
+
     @Test
     fun preservesNormallySpacedHindiWords() {
         assertEquals(
